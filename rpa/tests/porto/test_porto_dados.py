@@ -193,6 +193,37 @@ def test_seleciona_saude_e_nao_clica_odonto():
         page.context.browser.close()
 
 
+_HTML_VIDAS_PORTAL = """
+<p>2 de 4 - Selecione um produto</p>
+<article>
+  <h3>Saúde</h3>
+  <button type="button">Selecionado</button>
+</article>
+<article>
+  <h3>Odonto</h3>
+  <button type="button">Selecionar</button>
+</article>
+<p>Vidas</p>
+<p>Adicione a quantidade total</p>
+<input id="livesQuantity07e100b7-ff4e-483f-8e1d-eb53961d05c7" name="livesQuantity" type="number" placeholder="0">
+<button type="button" id="proximo" onclick="document.getElementById('clique').textContent='proximo'">Próximo</button>
+<span id="clique"></span>
+"""
+
+
+def test_campo_vidas_do_portal_e_livesQuantity():
+    with sync_playwright() as pw:
+        page = pw.chromium.launch(headless=True).new_page()
+        page.set_content(_HTML_VIDAS_PORTAL)
+        assert saiu_de_dados_iniciais(page)
+        loc = sel.campo_total_vidas(page)
+        assert loc.first.is_visible()
+        loc.first.fill("3")
+        assert page.locator("input[name='livesQuantity']").input_value() == "3"
+        assert page.locator("#clique").inner_text() == ""
+        page.context.browser.close()
+
+
 def test_selecionar_odonto_nao_acerta_o_card_saude():
     with sync_playwright() as pw:
         page = pw.chromium.launch(headless=True).new_page()

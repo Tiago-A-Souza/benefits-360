@@ -46,6 +46,8 @@ TEXTO_DADOS_INICIAIS = rx("Dados iniciais")
 TEXTO_SELECIONE_PRODUTO = rx("Selecione um produto")
 TEXTO_PRODUTO_VIDAS = re.compile(r"Produto e vidas|Informe se esta empresa possui plano anterior", re.I)
 TEXTO_BOTAO_SELECIONAR = re.compile(r"^\s*Selecionar\s*$", re.I)
+TEXTO_PRODUTO_SELECIONADO = re.compile(r"^\s*Selecionado\s*$", re.I)
+TEXTO_QUANTIDADE_VIDAS = re.compile(r"Adicione a quantidade total|Quantidade total", re.I)
 TEXTO_COMISSAO = re.compile(r"Selecione uma das op[cç][oõ]es de comiss[aã]o|regras de agenciamento", re.I)
 TEXTO_SELECIONAR_PLANO = rx("Selecionar o plano")
 TEXTO_GERAR_ORCAMENTO = rx("Gerar orçamento")
@@ -371,8 +373,13 @@ def botao_selecionar_produto(lugar, nome: str) -> Locator:
 
 
 def campo_total_vidas(lugar) -> Locator:
-    return lugar.get_by_label(re.compile(r"vidas|quantidade total", re.I)).or_(
-        lugar.locator("input[name*=vidas i], input#total-vidas"))
+    """Portal real (Gatsby, 30/11/2026): <input name=livesQuantity type=number>, texto «Adicione a quantidade total».
+    Simulador: label Quantidade total / #total-vidas."""
+    return lugar.locator(
+        "input[name='livesQuantity'], input[name*='livesQuantity' i], input[id^='livesQuantity']"
+    ).or_(lugar.get_by_label(re.compile(r"quantidade total|quantidade de vidas", re.I))).or_(
+        lugar.locator("input[name*=vidas i], input#total-vidas")
+    ).or_(lugar.get_by_role("spinbutton"))
 
 
 def select_plano_anterior(lugar) -> Locator:
