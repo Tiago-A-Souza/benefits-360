@@ -6,7 +6,7 @@ from playwright.sync_api import sync_playwright
 from nucleo.texto import formatar_cnpj, so_digitos
 from operadoras.porto import seletores as sel
 from operadoras.porto.etapas import _digitar_cnpj
-from operadoras.porto.telas import empresa_preenchida, fechar_overlays, saiu_de_dados_iniciais
+from operadoras.porto.telas import empresa_preenchida, fechar_overlays, na_tela_do_cotador, saiu_de_dados_iniciais
 
 CNPJ_FICTICIO = "11.222.333/0001-81"
 
@@ -111,6 +111,46 @@ def test_saiu_de_dados_quando_aparece_passo_2():
         assert not saiu_de_dados_iniciais(page)
         page.set_content("<p>2 de 4 - Produto e vidas</p><label>Quantidade total</label><input id=total-vidas>")
         assert saiu_de_dados_iniciais(page)
+        page.context.browser.close()
+
+
+_HTML_HOME_PESQUISA = """
+<p>Olá!</p>
+<div id="banner-topo">
+  Sua opinião é essencial: responda agora à Pesquisa Anual de Corretores 2026.
+  <a id="responda-topo" href="#pesquisa">Responda aqui</a>
+  <button type="button" aria-label="close" onclick="this.parentElement.remove()">x</button>
+</div>
+<div id="modal" role="dialog">
+  <p>Faltam poucos dias! Pesquisa Anual dos Corretores. Participe até 04 de dezembro.</p>
+  <button type="button" id="responda-modal"
+          onclick="document.getElementById('clique').textContent='respondeu'">RESPONDA AQUI</button>
+  <button type="button" aria-label="close" onclick="this.parentElement.remove()">×</button>
+</div>
+<span id="clique"></span>
+<button type="button">Cálculos</button>
+<p>Cotador e Transmissão Saúde e Odonto</p>
+"""
+
+
+def test_fecha_pesquisa_anual_pelo_x_nunca_responda():
+    with sync_playwright() as pw:
+        page = pw.chromium.launch(headless=True).new_page()
+        page.set_content(_HTML_HOME_PESQUISA)
+        assert page.get_by_text(sel.TEXTO_PESQUISA_ANUAL).count()
+        fechar_overlays(page)
+        assert page.locator("#modal").count() == 0
+        assert page.locator("#clique").inner_text() == ""
+        assert page.locator("#responda-modal").count() == 0
+        page.context.browser.close()
+
+
+def test_atalho_cotador_e_o_card_nao_a_pesquisa():
+    with sync_playwright() as pw:
+        page = pw.chromium.launch(headless=True).new_page()
+        page.set_content(_HTML_HOME_PESQUISA)
+        assert sel.atalho_cotador(page).filter(has_text=sel.TEXTO_ATALHO_COTADOR).count()
+        assert not na_tela_do_cotador(page)
         page.context.browser.close()
 
 
