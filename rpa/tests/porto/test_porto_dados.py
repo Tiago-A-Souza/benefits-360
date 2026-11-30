@@ -111,6 +111,8 @@ def test_saiu_de_dados_quando_aparece_passo_2():
         assert not saiu_de_dados_iniciais(page)
         page.set_content("<p>2 de 4 - Produto e vidas</p><label>Quantidade total</label><input id=total-vidas>")
         assert saiu_de_dados_iniciais(page)
+        page.set_content("<p>2 de 4 - Selecione um produto</p>")
+        assert saiu_de_dados_iniciais(page)
         page.context.browser.close()
 
 
@@ -161,4 +163,40 @@ def test_fecha_banner_duvidas_pelo_botao_close():
         assert page.get_by_text(sel.TEXTO_BANNER_DUVIDAS).count()
         fechar_overlays(page)
         assert page.locator("#banner").count() == 0
+        page.context.browser.close()
+
+
+_HTML_PRODUTO = """
+<p>2 de 4 - Selecione um produto</p>
+<article>
+  <h3>Saúde</h3>
+  <p>Seguro saúde sob medida para seus clientes</p>
+  <button type="button" onclick="escolha.textContent='saude'">Selecionar</button>
+</article>
+<article>
+  <h3>Odonto</h3>
+  <p>Seguro Odonto sob medida para seus clientes</p>
+  <button type="button" onclick="escolha.textContent='odonto'">Selecionar</button>
+</article>
+<button type="button">Voltar</button>
+<button type="button">Próximo</button>
+<span id="escolha"></span>
+"""
+
+
+def test_seleciona_saude_e_nao_clica_odonto():
+    with sync_playwright() as pw:
+        page = pw.chromium.launch(headless=True).new_page()
+        page.set_content(_HTML_PRODUTO)
+        sel.botao_selecionar_produto(page, "Saúde").first.click()
+        assert page.locator("#escolha").inner_text() == "saude"
+        page.context.browser.close()
+
+
+def test_selecionar_odonto_nao_acerta_o_card_saude():
+    with sync_playwright() as pw:
+        page = pw.chromium.launch(headless=True).new_page()
+        page.set_content(_HTML_PRODUTO)
+        sel.botao_selecionar_produto(page, "Odonto").first.click()
+        assert page.locator("#escolha").inner_text() == "odonto"
         page.context.browser.close()

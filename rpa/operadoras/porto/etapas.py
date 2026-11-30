@@ -269,9 +269,33 @@ def _preencher_faixa(lugar, rotulo: str, qtd: int, idades: list[int]) -> None:
                 caixa.fill("1")
 
 
+def _nome_produto_portal(s: Sessao) -> str:
+    """Padrão da engrenagem (Saude/Odonto). O cotador Gatsby mostra o card «Saúde» ou «Odonto»."""
+    bruto = str((s.cfg.get("padroes") or {}).get("produto") or "Saude")
+    return "Odonto" if "odonto" in norm(bruto) else "Saúde"
+
+
+def _selecionar_produto(s: Sessao, lugar) -> None:
+    """Passo «Selecione um produto»: clica em Selecionar no card certo. Sem essa tela (simulador), segue."""
+    if not _visivel(lugar.get_by_text(sel.TEXTO_SELECIONE_PRODUTO)):
+        return
+    nome = _nome_produto_portal(s)
+    botao = esperar_visivel(sel.botao_selecionar_produto(lugar, nome), s.t("timeout_tela_ms"),
+                            f"produto {nome}", "vidas")
+    botao.click()
+    _pausar(s)
+    if _visivel(lugar.get_by_text(sel.TEXTO_SELECIONE_PRODUTO)):
+        _clicar_proximo(lugar)
+    if not esperar_ate(lambda: _visivel(sel.campo_total_vidas(_lugar(s)))
+                       or not _visivel(_lugar(s).get_by_text(sel.TEXTO_SELECIONE_PRODUTO)), 15):
+        raise ErroFluxo(f"o portal não saiu de Selecione um produto depois de {nome}", "vidas")
+
+
 def produto_vidas(s: Sessao, a: Andamento) -> None:
     _aviso_etapa(s, a, "vidas")
     lugar, p = _lugar(s), a.base
+    _selecionar_produto(s, lugar)
+    lugar = _lugar(s)
     esperar_visivel(sel.campo_total_vidas(lugar), s.t("timeout_tela_ms"), "quantidade de vidas", "vidas")
     sel.campo_total_vidas(lugar).first.fill(str(p.total_vidas))
     _pausar(s)

@@ -109,7 +109,7 @@ def empresa_preenchida(page) -> bool:
 def saiu_de_dados_iniciais(page) -> bool:
     try:
         t = (texto_do_cotador(page) or "").lower()
-        if "2 de 4" in t or "produto e vidas" in t:
+        if "2 de 4" in t or "produto e vidas" in t or "selecione um produto" in t:
             return True
         if _visivel(sel.campo_total_vidas(cotador(page))):
             return True

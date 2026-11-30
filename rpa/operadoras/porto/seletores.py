@@ -43,7 +43,9 @@ TEXTO_BLOQUEIO_AUTOMACAO = re.compile(
 TEXTO_TROCA_SENHA = re.compile(r"(trocar|redefinir|alterar) (a )?senha|senha expirou", re.I)
 TEXTO_CRIAR_NOVA = rx("Criar nova cotação")
 TEXTO_DADOS_INICIAIS = rx("Dados iniciais")
+TEXTO_SELECIONE_PRODUTO = rx("Selecione um produto")
 TEXTO_PRODUTO_VIDAS = re.compile(r"Produto e vidas|Informe se esta empresa possui plano anterior", re.I)
+TEXTO_BOTAO_SELECIONAR = re.compile(r"^\s*Selecionar\s*$", re.I)
 TEXTO_COMISSAO = re.compile(r"Selecione uma das op[cç][oõ]es de comiss[aã]o|regras de agenciamento", re.I)
 TEXTO_SELECIONAR_PLANO = rx("Selecionar o plano")
 TEXTO_GERAR_ORCAMENTO = rx("Gerar orçamento")
@@ -355,6 +357,17 @@ def campo_cnpj(lugar) -> Locator:
 
 def botao_proximo(lugar) -> Locator:
     return lugar.get_by_role("button", name=re.compile(r"^\s*pr[oó]ximo\s*$", re.I))
+
+
+def botao_selecionar_produto(lugar, nome: str) -> Locator:
+    """O Selecionar do card Saúde ou Odonto. Nunca o do outro produto, nem Próximo."""
+    outro = "Odonto" if re.search(r"sa[uú]de", nome, re.I) else "Saúde"
+    return (
+        lugar.locator("article, [class*='card'], section, li, div")
+        .filter(has_text=re.compile(re.escape(nome), re.I))
+        .filter(has_not_text=re.compile(rf"\b{re.escape(outro)}\b", re.I))
+        .get_by_role("button", name=TEXTO_BOTAO_SELECIONAR)
+    )
 
 
 def campo_total_vidas(lugar) -> Locator:
