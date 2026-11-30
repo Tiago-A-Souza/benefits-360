@@ -53,6 +53,10 @@ TEXTO_CALCULADA = re.compile(r"cota[cç][aã]o n[ºo°]?\s*\d+\s+foi calculada",
 TEXTO_CEP_INVALIDO = rx("Insira um CEP válido")
 TEXTO_FALTAM_VIDAS = re.compile(r"Quantidade de vidas.+(Faltam|Ultrapassou)", re.I)
 TEXTO_BANNER_DUVIDAS = rx("Está com dúvidas sobre como utilizar o novo sistema de cotação")
+TEXTO_PESQUISA_ANUAL = re.compile(
+    r"Pesquisa Anual.{0,24}Corretores|Sua opini[aã]o [eé] essencial", re.I)
+TEXTO_RESPONDA_PESQUISA = re.compile(r"responda\s+aqui", re.I)
+TEXTO_ATALHO_COTADOR = re.compile(r"Cotador e Transmiss[aã]o", re.I)
 TEXTO_EMITIR_SEM_MED = rx("Emitir Sem Medicamentos")
 TEXTO_VISUALIZAR = rx("Visualizar")
 TEXTO_PAGINA_PRINCIPAL = rx("Ir para página principal")
@@ -321,6 +325,21 @@ def escolher_susep(page: Page, codigo: str, timeout_ms: int = 15000) -> None:
 # ---- cotador (lugar = iframe ou página) ----
 def botao_criar_nova(lugar) -> Locator:
     return lugar.get_by_role("button", name=TEXTO_CRIAR_NOVA).or_(lugar.get_by_text(TEXTO_CRIAR_NOVA))
+
+
+def atalho_cotador(page: Page) -> Locator:
+    """Home do Corretor Online: card «Cotador e Transmissão» ou o botão Cálculos. Nunca a pesquisa."""
+    return page.get_by_text(TEXTO_ATALHO_COTADOR).or_(
+        page.get_by_role("button", name=re.compile(r"^\s*C[aá]lculos\s*$", re.I))
+    ).or_(page.get_by_role("link", name=re.compile(r"^\s*C[aá]lculos\s*$", re.I)))
+
+
+def fechar_pesquisa_anual(page: Page) -> Locator:
+    """O X do cartaz da Pesquisa Anual. Nunca o botão Responda aqui."""
+    caixa = page.locator(
+        "dialog, [role=dialog], [class*='modal'], [class*='overlay'], [class*='banner']"
+    ).filter(has_text=TEXTO_PESQUISA_ANUAL)
+    return caixa.get_by_role("button", name=re.compile(r"^(close|fechar|×|x)$", re.I))
 
 
 def campo_cnpj(lugar) -> Locator:

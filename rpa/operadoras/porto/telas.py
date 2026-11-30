@@ -148,6 +148,66 @@ def fechar_banners_entrada(page) -> None:
         pass
 
 
+def na_tela_do_cotador(page) -> bool:
+    try:
+        if _visivel(page.locator("iframe#cotador")) or "cotar" in sel.caminho(page):
+            return True
+        return _visivel(sel.botao_criar_nova(cotador(page)))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+_JS_FECHAR_PESQUISA = r"""() => {
+  const rx = /pesquisa anual|sua opini[aã]o [eé] essencial/i;
+  const skip = /responda/i;
+  const nome = /^(close|fechar|×|x)?$/i;
+  const texto = (e) => ((e && (e.textContent || e.getAttribute('aria-label')
+    || e.getAttribute('title') || '')) || '').replace(/\s+/g, ' ').trim();
+  const caixaDe = (e) => {
+    let n = e;
+    while (n && n !== document.body) {
+      if (rx.test(texto(n))) return n;
+      n = n.parentElement;
+    }
+    return null;
+  };
+  for (const b of document.querySelectorAll('button, [role=button], a')) {
+    const t = texto(b);
+    if (skip.test(t) || t.length > 24) continue;
+    if (!nome.test(t)) continue;
+    if (!caixaDe(b)) continue;
+    try { b.click(); return true; } catch (err) {}
+  }
+  return false;
+}"""
+
+
+def _fechar_pesquisa_anual(page) -> None:
+    """Fecha o cartaz/banner da Pesquisa Anual. Nunca clica em Responda aqui."""
+    for _ in range(3):
+        if not _visivel(page.get_by_text(sel.TEXTO_PESQUISA_ANUAL)):
+            return
+        try:
+            page.keyboard.press("Escape")
+            time.sleep(0.25)
+        except Exception:  # noqa: BLE001
+            pass
+        if not _visivel(page.get_by_text(sel.TEXTO_PESQUISA_ANUAL)):
+            return
+        try:
+            page.evaluate(_JS_FECHAR_PESQUISA)
+            time.sleep(0.25)
+        except Exception:  # noqa: BLE001
+            pass
+        botao = sel.fechar_pesquisa_anual(page)
+        if _visivel(botao):
+            try:
+                botao.first.click(timeout=1500, force=True)
+                time.sleep(0.2)
+            except Exception:  # noqa: BLE001
+                pass
+
+
 def fechar_overlays(page) -> None:
     for lugar in (page, cotador(page)):
         try:
@@ -158,3 +218,4 @@ def fechar_overlays(page) -> None:
                 botao.first.click(timeout=2000, force=True)
         except Exception:  # noqa: BLE001
             pass
+    _fechar_pesquisa_anual(page)

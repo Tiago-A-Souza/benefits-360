@@ -23,7 +23,7 @@ from . import seletores as sel
 from .pedido import Pedido
 from .telas import (
     _visivel, cotador, empresa_preenchida, esperar_ate, fechar_overlays,
-    login_na_tela, saiu_de_dados_iniciais, texto_do_cotador,
+    login_na_tela, na_tela_do_cotador, saiu_de_dados_iniciais, texto_do_cotador,
 )
 
 
@@ -155,10 +155,31 @@ def _pausar(s: Sessao) -> None:
     time.sleep(max(int(s.cfg["execucao"].get("lentidao_ms") or 0), 0) / 1000)
 
 
+def _abrir_atalho_cotador(s: Sessao) -> None:
+    """Na home do Corretor Online o cotador não está na URL: Cálculos / card Cotador e Transmissão."""
+    page = s.page
+    fechar_overlays(page)
+    atalho = sel.atalho_cotador(page)
+    if not _visivel(atalho):
+        return
+    antes = list(getattr(s.contexto, "pages", []) or [])
+    try:
+        atalho.first.click(timeout=4000)
+    except Exception:  # noqa: BLE001
+        return
+    time.sleep(0.6)
+    try:
+        novas = [p for p in s.contexto.pages if p not in antes]
+        if novas:
+            s.page = novas[-1]
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def ir_ao_cotador(s: Sessao) -> None:
     page = s.page
     fechar_overlays(page)
-    if _visivel(page.locator("iframe#cotador")) or "cotar" in sel.caminho(page):
+    if na_tela_do_cotador(page):
         return
     url = (s.cfg.get("urls") or {}).get("cotador")
     if url:
@@ -171,9 +192,12 @@ def ir_ao_cotador(s: Sessao) -> None:
             page.wait_for_load_state("domcontentloaded")
         except Exception:  # noqa: BLE001
             pass
-    esperar_ate(lambda: _visivel(page.locator("iframe#cotador")) or _visivel(sel.botao_criar_nova(_lugar(s))),
-                s.t("timeout_tela_ms") / 1000)
-    fechar_overlays(page)
+        page = s.page
+        fechar_overlays(page)
+    if not na_tela_do_cotador(s.page):
+        _abrir_atalho_cotador(s)
+    esperar_ate(lambda: na_tela_do_cotador(s.page), s.t("timeout_tela_ms") / 1000)
+    fechar_overlays(s.page)
 
 
 def criar_nova_cotacao(s: Sessao, a: Andamento) -> None:
