@@ -416,3 +416,13 @@ def botao_sair(page: Page) -> Locator:
 def fechar_banner(lugar) -> Locator:
     """O X do cartaz «novo sistema de cotação» tem nome acessível `close`, não contém o texto."""
     return lugar.get_by_role("button", name=re.compile(r"^(close|fechar|ok|x)$", re.I))
+
+
+def login_fechar_modal(page: Page) -> Locator:
+    """O X do modal «Acesse o Corretor Online». Escape também fecha; isto é o clique no X."""
+    return page.get_by_role("button", name=re.compile(r"^(close|fechar|×|x)$", re.I)).or_(
+        page.locator(
+            "[aria-label='close' i], [aria-label='fechar' i], "
+            "button.ps-modal-close, button[class*='modal'][class*='close']"
+        )
+    )

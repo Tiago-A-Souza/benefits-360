@@ -176,6 +176,9 @@ class Porto(Operadora):
         "captcha": "O login da {op} é protegido por reCAPTCHA. O robô preenche CPF e senha e não clica em "
                    "ENTRAR: clique você na janela do portal. Se a janela não estiver visível, ligue "
                    "“Mostrar a janela do portal” e peça de novo.",
+        "bloqueio_acesso": "O portal da {op} recusou o acesso (aviso vermelho: não conseguimos validar). "
+                           "Neste aviso o ENTRAR não vale. Feche o X do modal, clique em Tentar de novo e "
+                           "só clique em ENTRAR quando o aviso vermelho não estiver na tela.",
         "sem_susep": "O código SUSEP guardado no robô não está na lista do portal. O campo SUSEP do robô "
                      "precisa ser um dos códigos do dropdown (o sufixo (P) não precisa ser digitado).",
         "sem_botao_entrada": "O robô parou na primeira página da {op}: não achei o botão «Acessar o Corretor "

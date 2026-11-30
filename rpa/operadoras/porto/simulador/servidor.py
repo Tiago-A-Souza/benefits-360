@@ -144,6 +144,7 @@ class Simulador:
         self.sessoes: dict[str, dict] = {}
         self.exigir_captcha = False
         self.proteger_recaptcha = False  # selo/iframe, sem desafio: o robô não deve clicar em ENTRAR
+        self.bloquear_automacao = False  # aviso vermelho «não conseguimos validar», sem ser senha errada
         self.tentativas_login = 0
         self.cotacoes: dict[str, dict] = {}
         self.proxima = 9000001
@@ -239,9 +240,24 @@ class Simulador:
                             "width='256' height='60'></iframe>"
                             "<small>protegido pelo reCAPTCHA</small>"
                             if sim.proteger_recaptcha else "")
+                    bloqueio_js = ""
+                    if sim.bloquear_automacao:
+                        bloqueio_js = """
+document.getElementById('senha').addEventListener('input', function () {
+  setTimeout(function () {
+    erro.style.display = 'block';
+    erro.textContent = 'Por motivos de segurança, não conseguimos validar seu acesso.';
+  }, 200);
+});
+document.querySelector('[aria-label=close]').onclick = function () {
+  erro.style.display = 'none';
+  erro.textContent = '';
+};
+"""
                     self._html(200, _pagina("Login Porto", f"""
 <header>Corretor Online</header><main class=card style="width:360px;margin:40px auto">
 <h2>Acesse o Corretor Online</h2>
+<button type="button" aria-label="close">×</button>
 <label for=cpf>CPF</label><br><input id=cpf name=cpf autocomplete=off><br>
 <label for=senha>Senha</label><br><input id=senha name=senha type=password autocomplete=off><br>
 <button id=entrar>ENTRAR</button>
@@ -253,6 +269,7 @@ document.getElementById('entrar').onclick=async()=>{{
   body:JSON.stringify({{cpf:cpf.value,senha:senha.value}})}})).json();
  if(r.ok) location=r.ir; else {{erro.style.display='block';erro.textContent=r.erro;}}
 }};
+{bloqueio_js}
 </script>"""))
                     return
                 if path == "/susep":
