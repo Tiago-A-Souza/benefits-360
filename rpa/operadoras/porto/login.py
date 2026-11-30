@@ -320,6 +320,22 @@ def entrar(s, pode_parar: bool = True, insistir: bool = True) -> None:
         login = None
 
 
+def _fechar_modal_login(page) -> None:
+    """Tira o aviso vermelho de anti-robô. Neste estado o ENTRAR não vale."""
+    try:
+        page.keyboard.press("Escape")
+        time.sleep(0.3)
+    except Exception:  # noqa: BLE001
+        pass
+    botao = sel.login_fechar_modal(page)
+    if _visivel(botao):
+        try:
+            botao.first.click(timeout=2000, force=True)
+            time.sleep(0.3)
+        except Exception:  # noqa: BLE001
+            pass
+
+
 def _pedir_clique_entrar(s, fim: float) -> float:
     """reCAPTCHA valida o clique em ENTRAR. O robô não clica: espera o corretor na janela do portal."""
     try:
@@ -352,6 +368,7 @@ def _tentar_login(s, cofre, login: dict, parar, codigo_susep: str) -> None:
     digitou = {"cpf": False, "senha": False, "susep": False}
     esperando_entrar = False
     recusa_antes = _visivel(page.get_by_text(sel.TEXTO_RECUSA_LOGIN))
+    bloqueios = 0
     try:
         while time.monotonic() < fim:
             if parar():
@@ -377,10 +394,33 @@ def _tentar_login(s, cofre, login: dict, parar, codigo_susep: str) -> None:
                     cofre.marcar_recusadas()
                     raise _erro("recusadas")
             if _visivel(page.get_by_text(sel.TEXTO_BLOQUEIO_AUTOMACAO)):
+                bloqueios += 1
                 _marcar(s, "aguardando reCAPTCHA",
-                        "O portal recusou o acesso (reCAPTCHA). Neste aviso o ENTRAR não vale: feche o modal e "
-                        "peça o login de novo.")
-                raise _erro("captcha")
+                        "O portal recusou o acesso. Neste aviso o ENTRAR não vale: fecho o modal e abro o login "
+                        "de novo." if bloqueios == 1 else
+                        "O portal recusou o acesso de novo (aviso vermelho). Neste aviso o ENTRAR não vale.")
+                if bloqueios > 1:
+                    raise _erro("bloqueio_acesso")
+                _fechar_modal_login(page)
+                digitou["cpf"] = False
+                digitou["senha"] = False
+                esperando_entrar = False
+                for loc in (sel.login_campo_cpf(page), sel.login_campo_senha(page)):
+                    try:
+                        if _visivel(loc):
+                            visiveis(loc)[0].fill("")
+                    except Exception:  # noqa: BLE001
+                        pass
+                recusa_antes = _visivel(page.get_by_text(sel.TEXTO_RECUSA_LOGIN))
+                if not esperar_ate(lambda: not _visivel(page.get_by_text(sel.TEXTO_BLOQUEIO_AUTOMACAO)), 4):
+                    raise _erro("bloqueio_acesso")
+                time.sleep(1.2)
+                if not _login_a_vista(s.page):
+                    _clicar_acessar_corretor(s.page)
+                    if not esperar_ate(lambda: _login_a_vista(s.page), s.t("timeout_tela_ms") / 1000):
+                        raise _erro("bloqueio_acesso")
+                fim = max(fim, time.monotonic() + 90)
+                continue
             if _visivel(sel.login_campo_cpf(page)) and not digitou["cpf"]:
                 s.mapa.login_digitado = True
                 _preencher(page, sel.login_campo_cpf(page), _cpf_para_campo(login["cpf"]))

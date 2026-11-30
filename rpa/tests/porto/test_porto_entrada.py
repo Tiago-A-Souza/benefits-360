@@ -254,12 +254,53 @@ def test_recaptcha_protege_pelo_iframe_nao_pelo_aviso():
 
 
 def test_bloqueio_de_automacao_nao_e_senha_errada():
+    from nucleo.credenciais import mensagem_login
+    from operadoras.porto import Porto
+
     msg = "Por motivos de segurança, não conseguimos validar seu acesso."
     assert sel.TEXTO_BLOQUEIO_AUTOMACAO.search(msg)
     assert not sel.TEXTO_RECUSA_LOGIN.search(msg)
     assert not sel.TEXTO_PROTEGIDO_RECAPTCHA.search(
         "O Recaptcha serve para a sua maior segurança ao acessar o Corretor Online.")
     assert sel.TEXTO_PROTEGIDO_RECAPTCHA.search("protegido pelo reCAPTCHA")
+    frase = mensagem_login("bloqueio_acesso", "Porto Seguro", Porto.mensagens_login)
+    assert "ENTRAR não vale" in frase
+    assert "aviso vermelho" in frase
+    assert "clique você" not in frase.lower()
+
+
+def test_aviso_vermelho_nao_usa_mensagem_de_clicar_entrar(tmp_path, sim):
+    sim.proteger_recaptcha = True
+    sim.bloquear_automacao = True
+    avisos = []
+    secao = {"urls": {"login": sim.url, "cotador": sim.url_home},
+             "tempos": {"timeout_login_ms": 12000, "timeout_tela_ms": 8000, "timeout_codigo_ms": 4000}}
+    cfg = {"geral": {"pasta_saida": str(tmp_path / "saida"), "modo_visual": False, "lentidao_ms": 0,
+                     "mapear": False, "pausa_entre_pedidos_s": 0},
+           "teste": {"cofre": "memoria"}, "operadoras": {"porto": secao}}
+    with sync_playwright() as pw:
+        import operadoras
+        from nucleo.estado import Estado
+        from nucleo.navegador import Mapeador, abrir
+        from nucleo.registro import carregar_config, configurar_log
+
+        (tmp_path / "config.yaml").write_text(yaml.safe_dump(cfg, allow_unicode=True), encoding="utf-8")
+        op = operadoras.obter("porto")
+        cfg_op = op.config(carregar_config(tmp_path / "config.yaml"))
+        pasta = tmp_path / "saida" / "porto"
+        log = configurar_log(pasta / "logs")
+        contexto, page = abrir(pw, cfg_op)
+        s = op.nova_sessao(cfg_op, log, contexto, page, Estado(pasta / "estado.json"),
+                           op.resultados(pasta / "resultados.xlsx", log),
+                           Mapeador(pasta, False, log), True,
+                           avisar=lambda tipo, **d: avisos.append((tipo, d)))
+        with pytest.raises(ErroLogin) as e:
+            entrar(s)
+        assert e.value.motivo == "bloqueio_acesso"
+        assert "ENTRAR não vale" in str(e.value)
+        assert "clique você" not in str(e.value).lower()
+        assert sim.tentativas_login == 0
+        contexto.close()
 
 
 def test_cpf_do_modal_nao_e_o_de_recuperar_senha():

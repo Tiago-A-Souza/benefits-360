@@ -29,7 +29,7 @@ class ErroDados(ErroFluxo):
 
 class ErroLogin(ErroFluxo):
     """O robô não conseguiu entrar no portal. Para o trabalho inteiro (os outros pedidos também precisariam
-    do login). `motivo`: sem_credenciais | recusadas | captcha | troca_senha | codigo | sem_resposta | falha.
+    do login). `motivo`: sem_credenciais | recusadas | captcha | bloqueio_acesso | troca_senha | codigo | sem_resposta | falha.
     A mensagem é sempre uma frase fixa: nunca leva o que foi digitado no login."""
 
     def __init__(self, mensagem: str, motivo: str):
