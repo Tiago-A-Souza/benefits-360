@@ -458,10 +458,11 @@ def fechar_banner(lugar) -> Locator:
 
 
 def login_fechar_modal(page: Page) -> Locator:
-    """O X do modal «Acesse o Corretor Online». Escape também fecha; isto é o clique no X."""
+    """O X do modal «Acesse o Corretor Online». No portal real o X é um link de ícone, sem nome close."""
     return page.get_by_role("button", name=re.compile(r"^(close|fechar|×|x)$", re.I)).or_(
         page.locator(
             "[aria-label='close' i], [aria-label='fechar' i], "
-            "button.ps-modal-close, button[class*='modal'][class*='close']"
+            "button.ps-modal-close, button[class*='modal'][class*='close'], "
+            ".ps-modal-content a[href='javascript:;'], .ps-modal a[href='javascript:;']"
         )
     )

@@ -242,10 +242,14 @@ def _cpf_para_campo(valor: str) -> str:
 
 
 def _preencher(page, campo, valor: str) -> None:
-    """O modal da Porto deixa inputs type=password escondidos no DOM: preenche só o visível."""
+    """Digita tecla a tecla. fill() no modal da Porto dispara o aviso vermelho de anti-robô."""
     alvo = visiveis(campo)[0] if visiveis(campo) else campo.first
     alvo.click()
-    alvo.fill(valor)
+    try:
+        alvo.press("Control+A")
+    except Exception:  # noqa: BLE001
+        alvo.fill("")
+    alvo.press_sequentially(valor, delay=50)
 
 
 def _codigo_susep(s, login: dict | None) -> str:
@@ -320,10 +324,32 @@ def entrar(s, pode_parar: bool = True, insistir: bool = True) -> None:
         login = None
 
 
+_JS_FECHAR_LOGIN = r"""() => {
+  const h = [...document.querySelectorAll('h1,h2,h3,header')].find(
+    e => /acesse o corretor online/i.test((e.textContent || ''))
+  );
+  if (!h) return false;
+  const raiz = (h.closest && (h.closest('.ps-modal-content, .ps-modal, [class*=modal], dialog, [role=dialog]')))
+    || h.parentElement || document.body;
+  for (const b of raiz.querySelectorAll('button, a, [role=button]')) {
+    const t = ((b.textContent || b.getAttribute('aria-label') || '')).replace(/\s+/g, ' ').trim();
+    if (/entrar|recuperar|cpf|senha/i.test(t)) continue;
+    if (t.length > 8 && !/^(close|fechar|×|x)$/i.test(t)) continue;
+    try { b.click(); return true; } catch (err) {}
+  }
+  return false;
+}"""
+
+
 def _fechar_modal_login(page) -> None:
     """Tira o aviso vermelho de anti-robô. Neste estado o ENTRAR não vale."""
     try:
         page.keyboard.press("Escape")
+        time.sleep(0.3)
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        page.evaluate(_JS_FECHAR_LOGIN)
         time.sleep(0.3)
     except Exception:  # noqa: BLE001
         pass
@@ -412,9 +438,9 @@ def _tentar_login(s, cofre, login: dict, parar, codigo_susep: str) -> None:
                     except Exception:  # noqa: BLE001
                         pass
                 recusa_antes = _visivel(page.get_by_text(sel.TEXTO_RECUSA_LOGIN))
-                if not esperar_ate(lambda: not _visivel(page.get_by_text(sel.TEXTO_BLOQUEIO_AUTOMACAO)), 4):
+                if not esperar_ate(lambda: not _visivel(page.get_by_text(sel.TEXTO_BLOQUEIO_AUTOMACAO)), 6):
                     raise _erro("bloqueio_acesso")
-                time.sleep(1.2)
+                time.sleep(2.0)
                 if not _login_a_vista(s.page):
                     _clicar_acessar_corretor(s.page)
                     if not esperar_ate(lambda: _login_a_vista(s.page), s.t("timeout_tela_ms") / 1000):
@@ -431,6 +457,17 @@ def _tentar_login(s, cofre, login: dict, parar, codigo_susep: str) -> None:
                 _preencher(page, sel.login_campo_senha(page), login["senha"])
                 digitou["senha"] = True
                 if sel.login_recaptcha_protege(page):
+                    fim = max(fim, time.monotonic() + 8)
+                    ate = time.monotonic() + 4
+                    while time.monotonic() < ate:
+                        if (_visivel(page.get_by_text(sel.TEXTO_BLOQUEIO_AUTOMACAO))
+                                or logado(page) or tela_susep(page)):
+                            break
+                        time.sleep(0.3)
+                    if _visivel(page.get_by_text(sel.TEXTO_BLOQUEIO_AUTOMACAO)):
+                        continue
+                    if logado(page) or tela_susep(page):
+                        continue
                     fim = _pedir_clique_entrar(s, fim)
                     esperando_entrar = True
                     continue
