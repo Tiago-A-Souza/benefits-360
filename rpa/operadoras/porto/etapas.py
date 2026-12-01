@@ -472,28 +472,75 @@ def comissao(s: Sessao, a: Andamento) -> None:
     _pausar(s)
 
 
+def _parece_marcado(el) -> bool:
+    try:
+        if el.get_attribute("aria-pressed") == "true" or el.get_attribute("aria-checked") == "true":
+            return True
+        if el.is_checked():
+            return True
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        cor = el.evaluate("e => getComputedStyle(e).backgroundColor") or ""
+        nums = [float(x) for x in re.findall(r"[\d.]+", cor)[:3]]
+        if len(nums) >= 3:
+            r, g, b = nums
+            return b >= 80 and r <= 90 and g <= 120
+    except Exception:  # noqa: BLE001
+        return False
+    return False
+
+
+def _clicar_opcao(loc) -> None:
+    if not loc.count():
+        return
+    alvo = loc.first
+    if _parece_marcado(alvo):
+        return
+    try:
+        alvo.scroll_into_view_if_needed(timeout=2000)
+    except Exception:  # noqa: BLE001
+        pass
+    alvo.click()
+
+
 def selecionar_plano(s: Sessao, a: Andamento) -> None:
     """Passo 3. O ensaio PARA aqui, com o plano selecionado, sem Gerar orçamento."""
     _aviso_etapa(s, a, "planos")
+    fechar_overlays(s.page)
     lugar, p, alvo = _lugar(s), a.base, a.alvo
-    if not esperar_ate(lambda: bool(sel.nomes_dos_planos(_lugar(s))), s.t("timeout_tela_ms") / 1000):
+    if not esperar_ate(
+        lambda: bool(sel.nomes_dos_planos(_lugar(s)))
+        or _visivel(_lugar(s).get_by_text(sel.TEXTO_SELECIONAR_PLANO)),
+        s.t("timeout_tela_ms") / 1000,
+    ):
         raise ErroFluxo("a grade de planos não apareceu", "planos")
     lugar = _lugar(s)
+    _clicar_opcao(sel.botao_vidas_unico_plano(lugar))
+    _pausar(s)
     acomodacao = alvo.acomodacao or p.acomodacao
     copart = "30%" if (alvo.versao or p.coparticipacao) == "com" else "0%"
-    if sel.radio_acomodacao(lugar, acomodacao).count():
-        sel.radio_acomodacao(lugar, acomodacao).first.click()
-        _pausar(s)
-    if sel.radio_copart(lugar, copart).count():
-        sel.radio_copart(lugar, copart).first.click()
-        _pausar(s)
+    _clicar_opcao(sel.radio_acomodacao(lugar, acomodacao))
+    _pausar(s)
+    _clicar_opcao(sel.radio_copart(lugar, copart))
+    _pausar(s)
     botao = sel.botao_plano(lugar, alvo.nome)
     if not botao.count():
         nomes = sel.nomes_dos_planos(lugar)
         raise ErroFluxo(f"'{alvo.nome}' não está na grade da Porto. Nomes que o robô viu: "
                         f"{'; '.join(nomes[:40])}", "planos")
+    try:
+        botao.first.scroll_into_view_if_needed(timeout=2000)
+    except Exception:  # noqa: BLE001
+        pass
     botao.first.click()
     _pausar(s)
+    if not esperar_ate(
+        lambda: "temos opções sob medida" not in (texto_do_cotador(s.page) or "").lower(),
+        8,
+    ):
+        # simulador não tem esse placeholder; segue se o nome já está no resumo
+        pass
     texto = texto_do_cotador(s.page)
     resumo = ex.ler_resumo_passo3(texto)
     if resumo["plano"] and norm(alvo.nome) not in norm(resumo["plano"]) and not resumo["selecionado"]:
