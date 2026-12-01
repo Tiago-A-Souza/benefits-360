@@ -90,6 +90,7 @@ def test_api_lista_a_porto_desmarcada_com_cpf_e_senha(amb):
     assert status == 200
     porto = next(o for o in ops if o["id"] == "porto")
     assert porto["nome"] == "Porto Seguro"
+    assert porto.get("sessao_assistida") is False
     texto = json.dumps(porto)
     assert "cpf" in texto.lower() and "senha" in texto.lower() and "susep" in texto.lower()
     assert "Gerar orçamento" in texto or "gerar" in texto.lower()

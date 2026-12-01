@@ -243,6 +243,11 @@ export default function Andamento({
     } else if (conexaoOp === "aguardando_codigo") {
       tituloPainel = "Esperando o código de verificação";
       linhaPainel = "Digite na faixa do topo o código que o portal mandou para o seu celular/e-mail.";
+    } else if (conexaoOp === "aguardando_login") {
+      tituloPainel = "Aguardando login da Porto";
+      linhaPainel =
+        ((op && op.textos) || {}).aguardando_portal ||
+        "Faça o login da Porto no Chrome que abriu. O robô não digita senha.";
     } else if (conexaoOp === "aguardando_portal") {
       tituloPainel = "Esperando o portal liberar o acesso";
       linhaPainel =

@@ -123,12 +123,13 @@ NP.cnpjValido = function (t) {
 
 NP.STATUS = {
   OK: "Emitida", ENSAIO_OK: "Ensaio ok", ERRO: "Não emitida", VERIFICAR: "Conferir no portal", PULADO: "Já emitida antes",
-  PARADO: "Parada",
+  PARADO: "Parada", AGUARDANDO_LOGIN: "Aguardando login da Porto",
 };
 NP.selo = (status) => NP.el("span", { class: `selo ${status}` }, NP.STATUS[status] || status);
 NP.CONEXAO = {
   desconectado: "Desconectado", abrindo: "Abrindo o portal", entrando: "Entrando no portal",
-  aguardando_portal: "Esperando o portal liberar", aguardando_codigo: "Esperando o código", conectado: "Conectado",
+  aguardando_portal: "Esperando o portal liberar", aguardando_login: "Aguardando login da Porto",
+  aguardando_codigo: "Esperando o código", conectado: "Conectado",
   ocupado: "Robô trabalhando", saindo: "Saindo do portal",
 };
 NP.TRABALHO = {
@@ -513,9 +514,12 @@ NP.faixaTrabalho = function () {
 /* ------------------------------------------------------------------ trilho: conexões */
 /* Testar login: o robô entra no portal sozinho (com o login do cofre) e para na tela de módulos. */
 NP.testarLogin = async function (opId) {
+  const op = NP.operadora(opId) || {};
   try {
     const r = await NP.api("POST", `/api/conectar/${opId}`);
-    NP.aviso("Testando o login: o robô entra no portal sozinho e para na tela de módulos.",
+    NP.aviso(op.sessao_assistida
+      ? "Abrindo o Chrome da Porto. Faça o login na janela que abrir; o robô não digita senha."
+      : "Testando o login: o robô entra no portal sozinho e para na tela de módulos.",
       { acao: { texto: "Acompanhar", fazer: () => NP.ir(`#/andamento/${r.id}`) } });
   } catch (e) { NP.aviso(e.message, { tipo: "erro" }); }
 };
@@ -526,6 +530,17 @@ NP.atualizarOperadoras = async function () {
 
 /* Botão do cartão: cadastrar o login, atualizar a senha recusada ou testar o login. */
 NP.acaoLogin = function (op, st, classe = "botao botao-pequeno") {
+  if (op.sessao_assistida) {
+    if (st === "conectado" || st === "ocupado") {
+      const robo = NP.estado.robo || {};
+      const livre = st === "conectado" && !robo.atual && !(robo.na_fila || []).length;
+      return NP.el("button", { class: classe, type: "button", disabled: !livre,
+        title: livre ? "O robô fecha o Chrome da Porto; a sessão fica no perfil. Clique em Conectar à Porto para abrir de novo."
+          : "Dá para sair do portal quando o robô parar.",
+        onclick: () => NP.sairDoPortal(op.id) }, "Sair do portal agora");
+    }
+    return NP.el("button", { class: classe, type: "button", onclick: () => NP.testarLogin(op.id) }, "Conectar à Porto");
+  }
   const login = op.login || {};
   if (!login.guardadas) return NP.el("a", { class: classe, href: `#/robo/${op.id}?login=1` }, "Cadastrar o login");
   if (login.recusadas) return NP.el("a", { class: classe, href: `#/robo/${op.id}?login=1` }, "Atualizar a senha");

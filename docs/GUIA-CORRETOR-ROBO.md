@@ -53,7 +53,21 @@ Em **Ajustes dos robôs** aparece o **caminho absoluto** da pasta de saída nest
 
 ## 4. Login das operadoras
 
-O CPF/senha do portal fica no **cofre do Windows** (Gerenciador de Credenciais), no seu usuário. Guarde uma vez na aba Cotações (Conexões). Nada disso vai para a nuvem.
+O CPF/senha do portal das outras operadoras fica no **cofre do Windows** (Gerenciador de Credenciais), no seu usuário. Guarde uma vez na aba Cotações (Conexões). Nada disso vai para a nuvem.
+
+### Porto — sessão assistida (Chrome normal)
+
+1. Ligue o robô (`Abrir Benefits Robo.bat`) e abra o Benefits.
+2. Em **Conexões**, clique em **Conectar à Porto**.
+3. Abre o **Google Chrome instalado** (não a janela do robô), na página pública da Porto.
+4. Faça o login você mesmo, ou use o preenchimento do Chrome. O robô **não digita** CPF nem senha.
+5. Quando a área do corretor abrir, o robô se conecta sozinho e o cartão fica **Conectado**.
+6. Aí sim: ensaio ou cotação. O ensaio preenche até o passo 3 e **não** clica em Gerar orçamento.
+7. Se a Porto pedir login de novo no meio, o robô **para**. A cotação fica **Aguardando login da Porto**.
+8. Na tela aparece: *A sessão da Porto expirou. Conecte de novo.* Clique outra vez em **Conectar à Porto**.
+9. O robô não tenta o login sozinho. Uma tentativa por vez.
+10. A sessão fica no perfil do Chrome do robô; neste modo não precisa guardar a senha. O cofre antigo continua opcional.
+11. Ao desligar o robô, esse Chrome fecha (a porta de depuração também). Não use o Chrome pessoal nessa janela.
 
 ## 5. Onde ficam os PDFs e o histórico
 

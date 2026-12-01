@@ -128,6 +128,20 @@ class Operadora:
         Padrão: a operadora não sabe sair; a tela só fecha a janela."""
         return False
 
+    sessao_assistida: bool = False
+
+    def exige_cofre(self, cfg: dict) -> bool:
+        """False só quando a operadora entra por sessão assistida (Chrome do corretor, sem senha no robô)."""
+        return True
+
+    def abrir_navegador(self, pw, cfg, *, conectar: bool = False, parar=None, avisar=None):
+        """None = o trabalhador usa o Chromium do Playwright. A Porto devolve o Chrome já aberto via CDP."""
+        return None
+
+    def encerrar_navegador(self, cfg) -> None:
+        """Fecha o Chrome da sessão assistida (porta de depuração). Padrão: nada."""
+        return None
+
     def login(self, sessao) -> None:
         """Entra no portal sozinho com o login do cofre (nucleo.credenciais.cofre), só se o portal pedir.
         Falhas: nucleo.navegador.ErroLogin com frase fixa, nunca com o que foi digitado."""

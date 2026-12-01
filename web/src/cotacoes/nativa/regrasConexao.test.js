@@ -43,4 +43,12 @@ describe("regrasConexao", () => {
     expect(sair).toMatchObject({ tipo: "sair", livre: true });
     expect(acaoLoginDoCartao({ login: { guardadas: true } }, "ocupado", { atual: { id: 1 } }).livre).toBe(false);
   });
+
+  it("Porto em sessão assistida: Conectar à Porto sem exigir cofre", () => {
+    const porto = { sessao_assistida: true, login: { guardadas: false } };
+    expect(acaoLoginDoCartao(porto, "desconectado")).toMatchObject({ tipo: "conectar", rotulo: "Conectar à Porto" });
+    expect(acaoLoginDoCartao(porto, "aguardando_login").tipo).toBe("conectar");
+    const sair = acaoLoginDoCartao(porto, "conectado", { atual: null, naFila: [] });
+    expect(sair).toMatchObject({ tipo: "sair", livre: true });
+  });
 });

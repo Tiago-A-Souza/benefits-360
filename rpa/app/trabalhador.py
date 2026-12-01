@@ -335,10 +335,12 @@ class _RoboOperadora(threading.Thread):
                         self._sair_do_portal("o corretor parou o robô e a fila ficou vazia")
             self._sair_do_portal("a tela foi fechada", prazo_s=4)   # a tela fechou: tenta sair em poucos segundos
             if self.navegador is not None:
-                try:
-                    self.navegador[0].close()
-                except Exception:  # noqa: BLE001
-                    pass
+                self._fechar_contexto(self.navegador[0])
+            try:
+                operadoras.obter(self.op_id).encerrar_navegador(
+                    operadoras.obter(self.op_id).config(self.obter_config()))
+            except Exception:  # noqa: BLE001
+                pass
             self._soltar_trava()
 
     def _conexao(self, status: str) -> None:
@@ -359,7 +361,7 @@ class _RoboOperadora(threading.Thread):
         except Parado:
             status, mensagem = "cancelado", "parado a pedido do corretor"
             st = self.c.conexao.get(self.op_id)
-            if st in ("abrindo", "entrando", "aguardando_portal", "aguardando_codigo"):
+            if st in ("abrindo", "entrando", "aguardando_portal", "aguardando_codigo", "aguardando_login"):
                 self._conexao("desconectado")
             elif st == "ocupado":
                 self._conexao("conectado")
@@ -378,7 +380,7 @@ class _RoboOperadora(threading.Thread):
             self.banco.evento(tid, "erro", texto, {"detalhe": credenciais.ocultar(traceback.format_exc()[-2000:])})
             status, mensagem = "erro", texto
             if self.c.conexao.get(self.op_id) in ("ocupado", "abrindo", "entrando", "aguardando_portal",
-                                                  "aguardando_codigo"):
+                                                  "aguardando_codigo", "aguardando_login"):
                 self._conexao("desconectado")
         finally:
             with self._mutex:
@@ -435,8 +437,10 @@ class _RoboOperadora(threading.Thread):
                         "a sessão do portal expira sozinha.")
         self.navegador = None
         self.sessao = None
+        self._fechar_contexto(contexto)
         try:
-            contexto.close()
+            operadoras.obter(self.op_id).encerrar_navegador(
+                operadoras.obter(self.op_id).config(self.obter_config()))
         except Exception:  # noqa: BLE001
             pass
         self._soltar_trava()
@@ -466,10 +470,7 @@ class _RoboOperadora(threading.Thread):
             return contexto, page
         except Exception:  # noqa: BLE001
             self.navegador = None
-            try:
-                contexto.close()
-            except Exception:  # noqa: BLE001
-                pass
+            self._fechar_contexto(contexto)
             self._soltar_trava()
             if self.c.conexao.get(self.op_id, "desconectado") != "desconectado":
                 self._conexao("desconectado")
@@ -487,7 +488,7 @@ class _RoboOperadora(threading.Thread):
         self.trava = trava
         self._conexao("abrindo")
         try:
-            contexto, page = abrir(self._pw, cfg)
+            contexto, page = self._lancar_navegador(cfg)
         except Exception:
             self._soltar_trava()
             raise
@@ -496,9 +497,36 @@ class _RoboOperadora(threading.Thread):
             self._conexao("desconectado")
             if self.trava is trava:
                 self._soltar_trava()
-        contexto.on("close", fechou)
+        try:
+            contexto.on("close", fechou)
+        except Exception:  # noqa: BLE001
+            pass
         self.navegador = (contexto, page)
         return contexto, page
+
+    def _lancar_navegador(self, cfg):
+        op = operadoras.obter(self.op_id)
+        conectar = (self.atual or {}).get("tipo") == "conectar"
+
+        def avisar(tipo, **_dados):
+            if tipo == "login_aguardando":
+                self._conexao("aguardando_login")
+
+        par = op.abrir_navegador(self._pw, cfg, conectar=conectar, parar=self._cancelar.is_set, avisar=avisar)
+        if par is None:
+            return abrir(self._pw, cfg)
+        return par
+
+    def _fechar_contexto(self, contexto) -> None:
+        """CDP: só desconecta. Chromium do Playwright: fecha a janela."""
+        try:
+            browser = getattr(contexto, "_np_browser_cdp", None)
+            if browser is not None:
+                browser.close()
+            else:
+                contexto.close()
+        except Exception:  # noqa: BLE001
+            pass
 
     def _soltar_trava(self) -> None:
         trava, self.trava = self.trava, None
@@ -510,11 +538,12 @@ class _RoboOperadora(threading.Thread):
 
     def _sessao(self, op, cfg, tid: int, modo: str, reemitir=()):
         pasta = Path(cfg["saida"]["pasta"])
-        # Sem login guardado (ou recusado pelo portal): nem abre o portal.
-        situacao = credenciais.cofre(cfg, op.id).situacao()
-        if not situacao["guardadas"] or situacao["recusadas"]:
-            motivo = "recusadas" if situacao["guardadas"] else "sem_credenciais"
-            raise ErroLogin(credenciais.mensagem_login(motivo, op.nome), motivo)
+        # Sem login guardado (ou recusado pelo portal): nem abre o portal — salvo sessão assistida (Porto).
+        if op.exige_cofre(cfg):
+            situacao = credenciais.cofre(cfg, op.id).situacao()
+            if not situacao["guardadas"] or situacao["recusadas"]:
+                motivo = "recusadas" if situacao["guardadas"] else "sem_credenciais"
+                raise ErroLogin(credenciais.mensagem_login(motivo, op.nome), motivo)
         # um log por operadora (cotacao.<operadora>, em saida/<operadora>/logs/): dois robôs não se misturam
         log = configurar_log(pasta / "logs", extra_handler=_ManipuladorTela(self, tid), nome=f"cotacao.{op.id}")
         contexto, page = self._abrir_navegador(cfg)
@@ -532,7 +561,8 @@ class _RoboOperadora(threading.Thread):
             if tipo == "login_entrando":
                 self._conexao("entrando")
             elif tipo == "login_aguardando":
-                self._conexao("aguardando_portal")
+                self._conexao("aguardando_login" if getattr(op, "sessao_assistida", False) and not op.exige_cofre(cfg)
+                              else "aguardando_portal")
             elif tipo == "login_ok":
                 self._conexao("ocupado" if (self.atual or {}).get("tipo") == "cotar" else "conectado")
             elif tipo == "etapa":

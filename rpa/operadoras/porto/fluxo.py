@@ -12,7 +12,6 @@ from nucleo.texto import norm
 
 from . import etapas as et
 from .etapas import Andamento, Sessao, com_versoes
-from .login import entrar
 from .telas import SessaoCaiu
 
 
@@ -68,6 +67,14 @@ def processar_pedido(s: Sessao, pedido) -> None:
             s.resultados.plano(et._resultado(a, resto, status="PARADO", etapa_erro=e.etapa,
                                              erro="parado a pedido do corretor antes de gerar o orçamento"))
         raise
+    except SessaoCaiu as e:
+        etapa = getattr(e, "etapa", "") or "fluxo"
+        _registrar_falha(s, a, etapa, e)
+        for resto in a.alvos[a.indice + 1:]:
+            s.resultados.plano(et._resultado(a, resto, status="AGUARDANDO_LOGIN", etapa_erro=etapa,
+                                             erro="A sessão da Porto expirou. Conecte de novo."))
+        from .sessao_assistida import MENSAGEM_EXPIRADA
+        raise ErroLogin(str(e) or MENSAGEM_EXPIRADA, "sessao_expirou")
     except Exception as e:  # noqa: BLE001
         etapa = getattr(e, "etapa", "") or "fluxo"
         _registrar_falha(s, a, etapa, e)
@@ -85,9 +92,7 @@ def _percorrer(s: Sessao, a: Andamento) -> None:
             if et.recuperar(s, r, alvo, item):
                 continue
         except SessaoCaiu:
-            entrar(s)
-            if et.recuperar(s, r, alvo, item):
-                continue
+            raise
         s.resultados.plano(et._resultado(r, alvo, status="VERIFICAR", protocolo=item.get("protocolo", ""),
                                          erro="o robô não achou a cotação na lista pelo CNPJ: confira no portal "
                                               "e baixe à mão (não gere outra)"))
@@ -121,7 +126,7 @@ def _registrar_falha(s: Sessao, a: Andamento, etapa: str, erro: Exception) -> No
     except Exception:  # noqa: BLE001
         pass
     msg = ocultar((str(erro).splitlines() or [type(erro).__name__])[0][:600])
-    status = "ERRO"
+    status = "AGUARDANDO_LOGIN" if isinstance(erro, SessaoCaiu) else "ERRO"
     if a.alvo is None:
         s.log.error(f"[{a.base.id}] falha na etapa {etapa}: {msg}")
         return

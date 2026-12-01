@@ -25,7 +25,7 @@ from .pedido import Pedido
 from .telas import (
     _visivel, cotador, cotador_pronto, cotador_so_carregando, comissao_na_tela,
     empresa_preenchida, esperar_ate, fechar_overlays, login_na_tela,
-    na_tela_do_cotador, saiu_de_dados_iniciais, texto_do_cotador,
+    na_tela_do_cotador, saiu_de_dados_iniciais, texto_do_cotador, SessaoCaiu,
 )
 
 
@@ -138,6 +138,9 @@ def _mapa(s: Sessao, etapa: str, forcar: bool = False) -> None:
 
 
 def _aviso_etapa(s: Sessao, a: Andamento, etapa: str) -> None:
+    from .sessao_assistida import MENSAGEM_EXPIRADA
+    if login_na_tela(s.page):
+        raise SessaoCaiu(MENSAGEM_EXPIRADA, etapa)
     s.aviso("etapa", etapa=etapa, pedido=a.base.id, plano=a.alvo.rotulo_completo() if a.alvo else "",
             indice=a.indice, total=len(a.alvos))
     if s.pediu_parar() and not a.aguardando:
@@ -242,6 +245,14 @@ def criar_nova_cotacao(s: Sessao, a: Andamento) -> None:
     if _visivel(sel.campo_cnpj(lugar)):
         _mapa(s, "dados")
         return
+    if not _visivel(sel.botao_criar_nova(lugar)):
+        voltar_lista(s)
+        esperar_ate(lambda: _visivel(sel.botao_criar_nova(_lugar(s))) or _visivel(sel.campo_cnpj(_lugar(s))),
+                    min(8.0, s.t("timeout_tela_ms") / 1000))
+        lugar = _lugar(s)
+        if _visivel(sel.campo_cnpj(lugar)):
+            _mapa(s, "dados")
+            return
     botao = esperar_visivel(sel.botao_criar_nova(lugar), s.t("timeout_tela_ms"), "Criar nova cotação", "inicio")
     botao.click()
     _pausar(s)

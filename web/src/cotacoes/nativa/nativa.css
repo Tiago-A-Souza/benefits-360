@@ -286,6 +286,7 @@
 
 .nativa-ponto--aguardando_codigo,
 .nativa-ponto--aguardando_portal,
+.nativa-ponto--aguardando_login,
 .nativa-ponto--entrando,
 .nativa-ponto--abrindo {
   background: var(--amber);
@@ -774,7 +775,8 @@
   color: var(--red);
 }
 
-.nativa-selo--VERIFICAR {
+.nativa-selo--VERIFICAR,
+.nativa-selo--AGUARDANDO_LOGIN {
   background: var(--amber-50);
   color: var(--amber);
 }

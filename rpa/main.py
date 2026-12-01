@@ -141,12 +141,14 @@ def main(argv=None) -> int:
     try:
         with Trava(pasta), sync_playwright() as pw:
             estado = Estado(pasta / "estado.json")   # lido só depois da trava (e relido a cada consulta)
-            situacao = credenciais.cofre(cfg, op.id).situacao()
-            if not situacao["guardadas"] or situacao["recusadas"]:   # sem login: nem abre o portal
-                log.error(credenciais.mensagem_login("recusadas" if situacao["guardadas"] else "sem_credenciais",
-                                                     op.nome) + " (tela: Robôs > engrenagem > Login)")
-                return 5
-            contexto, page = abrir(pw, cfg)
+            if op.exige_cofre(cfg):
+                situacao = credenciais.cofre(cfg, op.id).situacao()
+                if not situacao["guardadas"] or situacao["recusadas"]:   # sem login: nem abre o portal
+                    log.error(credenciais.mensagem_login("recusadas" if situacao["guardadas"] else "sem_credenciais",
+                                                         op.nome) + " (tela: Robôs > engrenagem > Login)")
+                    return 5
+            par = op.abrir_navegador(pw, cfg, conectar=True)
+            contexto, page = par if par is not None else abrir(pw, cfg)
             mapa = Mapeador(pasta, bool(cfg["execucao"].get("mapear")), log,
                             url_login=cfg.get("urls", {}).get("login", ""))
             s = op.nova_sessao(cfg, log, contexto, page, estado, resultados, mapa, args.ensaio,
@@ -181,7 +183,14 @@ def main(argv=None) -> int:
             except KeyboardInterrupt:
                 log.warning("Interrompido pelo usuário.")
             finally:
-                contexto.close()
+                try:
+                    contexto.close()
+                except Exception:  # noqa: BLE001
+                    pass
+                try:
+                    op.encerrar_navegador(cfg)
+                except Exception:  # noqa: BLE001
+                    pass
     except OcupadoErro as e:
         log.error(str(e))
         return 4
