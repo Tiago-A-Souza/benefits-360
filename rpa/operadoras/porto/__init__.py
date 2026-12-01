@@ -32,7 +32,7 @@ class Porto(Operadora):
         "urls": {"login": "https://corretor.portoseguro.com.br/",
                  "cotador": "https://www.saude.portoseguro.com.br/corretor/cotar"},
         "execucao": {"timeout_padrao_ms": 30000, "timeout_login_ms": 60000, "timeout_codigo_ms": 300000,
-                     "sair_do_portal_min": 30, "timeout_emissao_ms": 180000, "timeout_tela_ms": 60000,
+                     "sair_do_portal_min": 0, "timeout_emissao_ms": 180000, "timeout_tela_ms": 60000,
                      "timeout_download_ms": 120000},
         "emissao_liberada": False,
         "padroes": {"susep": "AAAAAA", "produto": "Saude", "comissao": COMISSAO_K001,
@@ -81,7 +81,8 @@ class Porto(Operadora):
                          "campos": self.campos_login(),
                          "ajuda": "CPF, senha e SUSEP ficam no cofre do Windows (NewportCotacoes/porto). A senha nunca volta para a tela."},
                         {"chave": "tempos.sair_do_portal_min", "rotulo": "Sair do portal depois de (minutos sem pedidos)",
-                         "tipo": "numero", "minimo": 0, "maximo": 120}]},
+                         "tipo": "numero", "minimo": 0, "maximo": 720,
+                         "ajuda": "0 = não sai. A sessão fica no Chrome do robô e o próximo pedido não pede login."}]},
             {"etapa": "susep", "faz": "Depois do CPF e da senha, escolhe no dropdown o código SUSEP guardado no login "
                                       "(o mesmo da lista: AAAAAA (P), etc.). Sem esse código o robô não entra.",
              "campos": []},
@@ -177,13 +178,9 @@ class Porto(Operadora):
                    "ENTRAR: clique você na janela do portal. Se a janela não estiver visível, ligue "
                    "“Mostrar a janela do portal” e peça de novo.",
         "bloqueio_acesso": "O portal da {op} recusou o acesso (aviso vermelho: não conseguimos validar). "
-                           "Neste aviso o ENTRAR não vale. Feche o X, espere uns 10 minutos e não mande "
-                           "outro pedido nesse meio. Quando o vermelho sumir, entre na janela do portal; "
-                           "o robô não preenche sozinho depois deste aviso. Só clique em ENTRAR quando o "
-                           "aviso vermelho não estiver na tela.",
-        "sessao_expirou": "A sessão do cotador da {op} expirou. Na janela do portal, feche o aviso vermelho "
-                          "se houver, preencha o login e clique em ENTRAR só se o vermelho não estiver na "
-                          "tela. O robô não preenche sozinho neste passo (é o que dispara o bloqueio).",
+                           "Neste aviso o ENTRAR não vale. Feche o X, espere uns 10 minutos e peça de novo "
+                           "uma vez: o robô preenche o login sozinho. Só clique em ENTRAR se o portal pedir "
+                           "reCAPTCHA e o aviso vermelho não estiver na tela.",
         "sem_susep": "O código SUSEP guardado no robô não está na lista do portal. O campo SUSEP do robô "
                      "precisa ser um dos códigos do dropdown (o sufixo (P) não precisa ser digitado).",
         "sem_botao_entrada": "O robô parou na primeira página da {op}: não achei o botão «Acessar o Corretor "

@@ -271,7 +271,7 @@ def test_bloqueio_de_automacao_nao_e_senha_errada():
     assert "ENTRAR não vale" in frase
     assert "aviso vermelho" in frase
     assert "10 minutos" in frase
-    assert "não preenche sozinho" in frase.lower()
+    assert "preenche o login sozinho" in frase.lower()
     assert "clique você" not in frase.lower()
 
 
@@ -307,48 +307,6 @@ def test_aviso_vermelho_nao_usa_mensagem_de_clicar_entrar(tmp_path, sim):
         assert "clique você" not in str(e.value).lower()
         assert sim.tentativas_login == 0
         contexto.close()
-
-
-def test_depois_do_bloqueio_nao_preenche_login(tmp_path, sim):
-    """O preenchimento automático no perfil já marcado reabre o aviso vermelho."""
-    from nucleo.configuracao import aprender
-
-    avisos = []
-    secao = {"urls": {"login": sim.url, "cotador": sim.url_home},
-             "tempos": {"timeout_login_ms": 4000, "timeout_tela_ms": 8000, "timeout_codigo_ms": 1500}}
-    cfg = {"geral": {"pasta_saida": str(tmp_path / "saida"), "modo_visual": False, "lentidao_ms": 0,
-                     "mapear": False, "pausa_entre_pedidos_s": 0},
-           "teste": {"cofre": "memoria"}, "operadoras": {"porto": secao}}
-    with sync_playwright() as pw:
-        import operadoras
-        from nucleo.estado import Estado
-        from nucleo.navegador import Mapeador, abrir
-        from nucleo.registro import carregar_config, configurar_log
-
-        (tmp_path / "config.yaml").write_text(yaml.safe_dump(cfg, allow_unicode=True), encoding="utf-8")
-        op = operadoras.obter("porto")
-        cfg_op = op.config(carregar_config(tmp_path / "config.yaml"))
-        pasta = tmp_path / "saida" / "porto"
-        log = configurar_log(pasta / "logs")
-        contexto, page = abrir(pw, cfg_op)
-        s = op.nova_sessao(cfg_op, log, contexto, page, Estado(pasta / "estado.json"),
-                           op.resultados(pasta / "resultados.xlsx", log),
-                           Mapeador(pasta, False, log), True,
-                           avisar=lambda tipo, **d: avisos.append((tipo, d)))
-        aprender(pasta, "login_bloqueado_em", "2026-12-01T01:00:00")
-        with pytest.raises(ErroLogin) as e:
-            entrar(s)
-        assert e.value.motivo == "sessao_expirou"
-        assert "não preenche sozinho" in str(e.value).lower()
-        assert sim.tentativas_login == 0
-        cpf = ""
-        try:
-            cpf = s.page.locator("#cpf").input_value()
-        except Exception:  # noqa: BLE001
-            pass
-        assert not so_digitos(cpf or "")
-        contexto.close()
-    assert any(t == "login_aguardando" for t, _ in avisos)
 
 
 def test_cpf_do_modal_nao_e_o_de_recuperar_senha():
