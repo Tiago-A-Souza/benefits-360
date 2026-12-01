@@ -107,6 +107,17 @@ def empresa_preenchida(page) -> bool:
     return False
 
 
+def comissao_na_tela(page) -> bool:
+    """No cotador Gatsby o comissionamento fica na mesma página das vidas (passo 2)."""
+    try:
+        lugar = cotador(page)
+        return _visivel(lugar.get_by_text(sel.TEXTO_COMISSAO)) \
+            or _visivel(lugar.locator("select#comissao")) \
+            or _visivel(lugar.locator("[class*='DropdownHeader']"))
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def saiu_de_dados_iniciais(page) -> bool:
     try:
         t = (texto_do_cotador(page) or "").lower()

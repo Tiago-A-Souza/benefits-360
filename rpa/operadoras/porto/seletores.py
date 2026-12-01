@@ -408,12 +408,26 @@ def campo_distribuicao(lugar, chave: str) -> Locator:
 
 
 def select_comissao(lugar) -> Locator:
-    return lugar.get_by_label(re.compile(r"comiss[aã]o", re.I)).or_(lugar.locator("select#comissao"))
+    """Simulador: <select id=comissao>. Portal Gatsby (1/12/2026): DropdownHeader com «K130 | …»,
+    sem <select> — o valor só vale depois do clique na opção."""
+    return lugar.locator("select#comissao").or_(
+        lugar.get_by_label(re.compile(r"^comiss[aã]o$", re.I))
+    ).or_(lugar.locator("[class*='DropdownHeader']"))
+
+
+def opcao_comissao(lugar, texto: str) -> Locator:
+    """Uma linha da lista aberta (K001 | ag1…). Não é o «Ver detalhes» do agenciamento."""
+    codigo = re.search(r"\bK\d{3}\b", texto or "", re.I)
+    if codigo:
+        return lugar.get_by_text(re.compile(rf"{re.escape(codigo.group(0))}\s*\|", re.I))
+    return lugar.get_by_text(re.compile(re.escape(texto), re.I))
 
 
 def checkbox_agenciamento(lugar) -> Locator:
-    return lugar.get_by_label(re.compile(r"de acordo com as regras de agenciamento", re.I)).or_(
-        lugar.locator("input#agenciamento, input[name*=agenc i]"))
+    """Portal real: <input id=accept name=accept> + span «Li e estou de acordo…». Simulador: #agenciamento."""
+    return lugar.locator("input#accept, input[name='accept']").or_(
+        lugar.get_by_label(re.compile(r"de acordo com as regras de agenciamento", re.I))
+    ).or_(lugar.locator("input#agenciamento, input[name*=agenc i]"))
 
 
 def radio_acomodacao(lugar, texto: str) -> Locator:

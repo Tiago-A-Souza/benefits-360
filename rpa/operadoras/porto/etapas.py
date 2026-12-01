@@ -23,8 +23,9 @@ from . import extracao as ex
 from . import seletores as sel
 from .pedido import Pedido
 from .telas import (
-    _visivel, cotador, empresa_preenchida, esperar_ate, fechar_overlays,
-    login_na_tela, na_tela_do_cotador, saiu_de_dados_iniciais, texto_do_cotador,
+    _visivel, cotador, comissao_na_tela, empresa_preenchida, esperar_ate,
+    fechar_overlays, login_na_tela, na_tela_do_cotador, saiu_de_dados_iniciais,
+    texto_do_cotador,
 )
 
 
@@ -379,27 +380,95 @@ def produto_vidas(s: Sessao, a: Andamento) -> None:
     texto = texto_do_cotador(s.page)
     if sel.TEXTO_FALTAM_VIDAS.search(texto):
         raise ErroDados(sel.TEXTO_FALTAM_VIDAS.search(texto).group(0), "vidas")
-    sel.botao_proximo(lugar).first.click()
+    # Gatsby: comissão e agenciamento ficam nesta mesma tela. Só clica Próximo no simulador.
+    if not comissao_na_tela(s.page):
+        sel.botao_proximo(lugar).first.click()
+        _pausar(s)
+
+
+def _codigo_comissao(texto: str) -> str:
+    m = re.search(r"\bK\d{3}\b", texto or "", re.I)
+    return (m.group(0) if m else "").upper()
+
+
+def _textos_comissao(lugar) -> list[str]:
+    loc = lugar.get_by_text(re.compile(r"K\d{3}\s*\|"))
+    saida = []
+    try:
+        n = min(loc.count(), 40)
+    except Exception:  # noqa: BLE001
+        return saida
+    for i in range(n):
+        try:
+            t = " ".join((loc.nth(i).inner_text() or "").split())
+        except Exception:  # noqa: BLE001
+            continue
+        if t and t not in saida:
+            saida.append(t)
+    return saida
+
+
+def _escolher_comissao(s, pedida: str) -> None:
+    lugar = _lugar(s)
+    nativo = lugar.locator("select#comissao")
+    if nativo.count():
+        try:
+            nativo.first.select_option(label=pedida)
+            return
+        except Exception:  # noqa: BLE001
+            pass
+        codigo = _codigo_comissao(pedida)
+        if codigo:
+            for opt in nativo.first.locator("option").all():
+                if _codigo_comissao(opt.inner_text() or "") == codigo:
+                    nativo.first.select_option(label=opt.inner_text())
+                    return
+        raise ErroFluxo("a comissão pedida não está na lista da Porto. Pedido: "
+                        f"{pedida!r}. Nomes: {'; '.join(_textos_comissao(lugar)[:20])}", "comissao")
+    cabeca = sel.select_comissao(lugar)
+    esperar_visivel(cabeca, s.t("timeout_tela_ms"), "comissão", "comissao")
+    try:
+        cabeca.first.scroll_into_view_if_needed(timeout=2000)
+    except Exception:  # noqa: BLE001
+        pass
+    cabeca.first.click()
     _pausar(s)
+    codigo = _codigo_comissao(pedida)
+    opcao = sel.opcao_comissao(s.page, pedida)
+    if not esperar_ate(lambda: opcao.count() >= 1, 8):
+        nomes = _textos_comissao(s.page)
+        raise ErroFluxo("a comissão pedida não está na lista da Porto. Pedido: "
+                        f"{pedida!r}. Nomes: {'; '.join(nomes[:20]) or '(lista não abriu)'}", "comissao")
+    # header já mostra um Kxxx; a opção da lista é o último texto igual.
+    alvo = opcao.last if opcao.count() > 1 else opcao.first
+    alvo.click()
+    _pausar(s)
+    lido = " ".join((cabeca.first.inner_text() or "").split())
+    if codigo and _codigo_comissao(lido) != codigo:
+        raise ErroFluxo(f"a comissão selecionada não é a pedida. Tela: {lido!r}; pedido: {pedida!r}",
+                        "comissao")
 
 
 def comissao(s: Sessao, a: Andamento) -> None:
     _aviso_etapa(s, a, "comissao")
+    fechar_overlays(s.page)
     lugar, p = _lugar(s), a.base
-    esperar_visivel(sel.select_comissao(lugar), s.t("timeout_tela_ms"), "comissão", "comissao")
-    sel.select_comissao(lugar).first.select_option(label=p.comissao)
+    if not esperar_ate(lambda: comissao_na_tela(s.page), s.t("timeout_tela_ms") / 1000):
+        raise ErroFluxo("não encontrei 'comissão' na tela", "comissao")
+    _escolher_comissao(s, p.comissao)
     _pausar(s)
-    lido = sel.select_comissao(lugar).first.input_value()
-    if lido and norm(lido) != norm(p.comissao):
-        # alguns selects devolvem o value; confere pelo texto visível
-        visivel = lugar.locator("select#comissao option:checked").inner_text()
-        if norm(visivel) != norm(p.comissao):
-            raise ErroFluxo(f"a comissão selecionada não é a pedida. Tela: {visivel!r}; pedido: {p.comissao!r}",
-                            "comissao")
-    caixa = sel.checkbox_agenciamento(lugar)
+    caixa = sel.checkbox_agenciamento(_lugar(s))
     if caixa.count() and not caixa.first.is_checked():
-        caixa.first.check()
-    sel.botao_proximo(lugar).first.click()
+        try:
+            caixa.first.scroll_into_view_if_needed(timeout=2000)
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            caixa.first.check()
+        except Exception:  # noqa: BLE001
+            caixa.first.click(force=True)
+        _pausar(s)
+    sel.botao_proximo(_lugar(s)).first.click()
     _pausar(s)
 
 

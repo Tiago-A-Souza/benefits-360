@@ -6,7 +6,10 @@ from playwright.sync_api import sync_playwright
 from nucleo.texto import formatar_cnpj, so_digitos
 from operadoras.porto import seletores as sel
 from operadoras.porto.etapas import _digitar_cnpj
-from operadoras.porto.telas import empresa_preenchida, fechar_overlays, na_tela_do_cotador, saiu_de_dados_iniciais
+from operadoras.porto.telas import (
+    comissao_na_tela, empresa_preenchida, fechar_overlays, na_tela_do_cotador,
+    saiu_de_dados_iniciais,
+)
 
 CNPJ_FICTICIO = "11.222.333/0001-81"
 
@@ -284,4 +287,57 @@ def test_preenche_livesDistribution_por_faixa_e_idade():
         _preencher_faixa(page, "0 - 18", 1, [0])
         assert page.locator("input[name='livesDistribution.34-38']").input_value() == "2"
         assert page.locator("input[name='livesDistribution.0-0']").input_value() == "1"
+        page.context.browser.close()
+
+
+_HTML_COMISSAO_GATSBY = """
+<p>2 de 4 - Selecione um produto</p>
+<p>Comissionamento</p>
+<p>Selecione uma das opções de comissão para realizar o cálculo deste orçamento:</p>
+<div class="styles__DropdownHeader-sc-rgnttb-2" id="cabeca"
+     onclick="document.getElementById('lista').style.display='block'">
+K130 | ag1(100%) | ag2(100%) | ag3(100%) | Corretagem(2%)</div>
+<div id="lista" style="display:none">
+  <div onclick="document.getElementById('cabeca').textContent=this.textContent;document.getElementById('lista').style.display='none'">K130 | ag1(100%) | ag2(100%) | ag3(100%) | Corretagem(2%)</div>
+  <div id="opt-k001" onclick="document.getElementById('cabeca').textContent=this.textContent;document.getElementById('lista').style.display='none'">K001 | ag1(100%) | ag2(100%) | ag3(0%) | Corretagem(5%)</div>
+</div>
+<p>Campo obrigatório</p>
+<input id="accept" name="accept" type="checkbox">
+<label for="accept"></label>
+<span>Li e estou de acordo com as regras de agenciamento.</span>
+<button type="button">Voltar</button>
+<button type="button" id="proximo">Próximo</button>
+"""
+
+
+class _SessaoFake:
+    def __init__(self, page):
+        self.page = page
+        self.cfg = {"execucao": {"timeout_tela_ms": 8000, "lentidao_ms": 0}}
+
+    def t(self, chave):
+        return self.cfg["execucao"][chave]
+
+
+def test_comissao_gatsby_esta_na_mesma_tela_das_vidas():
+    with sync_playwright() as pw:
+        page = pw.chromium.launch(headless=True).new_page()
+        page.set_content(_HTML_COMISSAO_GATSBY)
+        assert comissao_na_tela(page)
+        assert sel.select_comissao(page).first.get_attribute("id") == "cabeca"
+        assert sel.checkbox_agenciamento(page).first.get_attribute("id") == "accept"
+        page.context.browser.close()
+
+
+def test_escolhe_k001_no_dropdown_gatsby_e_marca_aceite():
+    from operadoras.porto.etapas import _escolher_comissao
+    from operadoras.porto.pedido import COMISSAO_K001
+
+    with sync_playwright() as pw:
+        page = pw.chromium.launch(headless=True).new_page()
+        page.set_content(_HTML_COMISSAO_GATSBY)
+        _escolher_comissao(_SessaoFake(page), COMISSAO_K001)
+        assert "K001" in page.locator("#cabeca").inner_text()
+        sel.checkbox_agenciamento(page).first.check()
+        assert page.locator("#accept").is_checked()
         page.context.browser.close()
