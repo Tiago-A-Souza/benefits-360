@@ -385,6 +385,26 @@ def test_grade_gatsby_lista_ouro_mais_i_sem_data_plano():
         page.context.browser.close()
 
 
+def test_clica_card_pelo_dom_e_nao_pelo_centro_do_detalhe():
+    from operadoras.porto.etapas import _clicar_card_plano
+
+    with sync_playwright() as pw:
+        page = pw.chromium.launch(headless=True).new_page()
+        page.set_content(_HTML_PLANOS_GATSBY)
+        _clicar_card_plano(_SessaoFake(page), page, "Ouro Mais I")
+        assert page.locator("#escolha").inner_text() == "Ouro Mais I"
+        page.context.browser.close()
+
+
+def test_titulo_selecionar_plano_sozinho_nao_e_a_grade():
+    with sync_playwright() as pw:
+        page = pw.chromium.launch(headless=True).new_page()
+        page.set_content("<p>3 de 4 - Selecionar o plano</p><button>Voltar</button>")
+        assert page.get_by_text(sel.TEXTO_SELECIONAR_PLANO).count()
+        assert sel.nomes_dos_planos(page) == []
+        page.context.browser.close()
+
+
 def test_nao_clica_detalhes_do_plano_nem_distribuir_vidas():
     with sync_playwright() as pw:
         page = pw.chromium.launch(headless=True).new_page()

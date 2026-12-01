@@ -440,8 +440,16 @@ def radio_copart(lugar, texto: str) -> Locator:
     return lugar.get_by_role("radio", name=nome).or_(lugar.get_by_role("button", name=nome))
 
 
+# Nomes da grade Gatsby (1/12/2026). O título «3 de 4 - Selecionar o plano» aparece antes dos cards.
+PLANOS_NA_GRADE = (
+    "P220", "P320", "P420", "P470",
+    "Bronze Brasil I", "Prata Mais I", "Ouro Mais I", "Ouro Max I",
+    "Ouro Pro", "Diamante Pro",
+)
+
+
 def botao_plano(lugar, nome: str) -> Locator:
-    """Simulador: button[data-plano]. Portal Gatsby: título do card. Nunca o link Detalhes do plano."""
+    """Simulador: button[data-plano]. Portal Gatsby: card pelo título. Nunca o link Detalhes do plano."""
     nativo = lugar.locator(f'button[data-plano="{nome}"]')
     titulo = lugar.locator("[class*='CardTitle']").filter(
         has_text=re.compile(rf"^{re.escape(nome)}$", re.I)
@@ -464,6 +472,12 @@ def nomes_dos_planos(lugar) -> list[str]:
         )
     except Exception:  # noqa: BLE001
         pass
+    for nome in PLANOS_NA_GRADE:
+        try:
+            if lugar.get_by_text(nome, exact=True).count():
+                nomes.append(nome)
+        except Exception:  # noqa: BLE001
+            pass
     vistos: set[str] = set()
     saida: list[str] = []
     for n in nomes:
