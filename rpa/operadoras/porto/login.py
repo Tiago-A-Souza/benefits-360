@@ -359,11 +359,15 @@ def _escolher_susep(s, codigo: str) -> None:
 
 def _entrar_assistido(s) -> None:
     """Chrome já aberto pelo corretor: o robô não digita senha e não tenta o login sozinho."""
-    from .sessao_assistida import MENSAGEM_AUSENTE, MENSAGEM_EXPIRADA
+    from .sessao_assistida import MENSAGEM_AUSENTE, MENSAGEM_EXPIRADA, url_indica_sessao
     page = s.page
     if login_na_tela(page) or tela_susep(page):
         raise ErroLogin(MENSAGEM_EXPIRADA, "sessao_expirou")
-    if logado(page) and not cotador_so_carregando(page):
+    try:
+        na_home = url_indica_sessao(getattr(page, "url", "") or "")
+    except Exception:  # noqa: BLE001
+        na_home = False
+    if (logado(page) or na_home) and not cotador_so_carregando(page):
         if not cotador_pronto(page):
             try:
                 from .etapas import _abrir_atalho_cotador

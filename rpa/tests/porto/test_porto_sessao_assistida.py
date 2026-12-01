@@ -63,8 +63,12 @@ def test_bind_so_localhost():
 
 def test_url_indica_sessao():
     assert sa.url_indica_sessao("https://corretor.portoseguro.com.br/homepage")
+    assert sa.url_indica_sessao("https://corretor.portoseguro.com.br/novocol/homepage")
+    assert sa.url_indica_sessao("https://corretor.portoseguro.com.br/novocol/iframe")
     assert sa.url_indica_sessao("https://www.saude.portoseguro.com.br/corretor/cotar/nova-cotacao")
+    assert sa.url_indica_sessao("https://wwws.portoseguro.com.br/cotador/")
     assert not sa.url_indica_sessao("https://corretor.portoseguro.com.br/")
+    assert not sa.url_indica_sessao("https://corretor.portoseguro.com.br/corretoronline")
     assert not sa.url_indica_sessao("https://corretor.portoseguro.com.br/login")
     assert not sa.url_indica_sessao("https://corretor.portoseguro.com.br/susep")
 
@@ -75,6 +79,20 @@ def test_modo_assistido_desligado_no_simulador():
     assert OP.abrir_navegador(None, CFG_SIM) is None
     assert sa.modo_assistido(CFG_REAL) is True
     assert OP.exige_cofre(CFG_REAL) is False
+
+
+def test_cotar_reabre_o_chrome_do_perfil_sem_digitar(monkeypatch, tmp_path):
+    (tmp_path / "perfil_chrome_assistido").mkdir()
+    chamou = []
+    monkeypatch.setattr(sa, "chrome_escutando", lambda _p: False)
+    monkeypatch.setattr(sa, "sessao_ativa_no_cdp", lambda _p: False)
+    monkeypatch.setattr(sa, "abrir_chrome", lambda *_a, **_k: chamou.append("abrir"))
+    monkeypatch.setattr(sa, "esperar_sessao", lambda *_a, **_k: False)
+    cfg = {**CFG_REAL, "saida": {"pasta": str(tmp_path)}}
+    with pytest.raises(ErroLogin) as e:
+        sa.abrir_navegador(None, cfg, conectar=False)
+    assert chamou == ["abrir"]
+    assert e.value.motivo == "sessao_ausente"
 
 
 def test_sessao_ausente_avisa_e_nao_abre_playwright(monkeypatch, tmp_path):
