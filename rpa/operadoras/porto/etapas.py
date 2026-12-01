@@ -153,6 +153,26 @@ def _lugar(s: Sessao):
     return cotador(s.page)
 
 
+def _lugares(s: Sessao):
+    """Página Gatsby e, se existir, o iframe do simulador."""
+    lugares = [s.page]
+    try:
+        if s.page.locator("iframe#cotador").count():
+            iframe = cotador(s.page)
+            if iframe is not s.page:
+                lugares.append(iframe)
+    except Exception:  # noqa: BLE001
+        pass
+    return lugares
+
+
+def _lugar_com_grade(s: Sessao):
+    for lugar in _lugares(s):
+        if sel.nomes_dos_planos(lugar):
+            return lugar
+    return _lugar(s)
+
+
 def _pausar(s: Sessao) -> None:
     time.sleep(max(int(s.cfg["execucao"].get("lentidao_ms") or 0), 0) / 1000)
 
@@ -504,18 +524,64 @@ def _clicar_opcao(loc) -> None:
     alvo.click()
 
 
+_JS_CLICAR_PLANO = r"""(nome) => {
+  const norm = (t) => (t || '').replace(/\s+/g, ' ').trim();
+  const titulos = [...document.querySelectorAll('[class*="CardTitle"], button[data-plano]')];
+  const el = titulos.find((e) => {
+    const n = e.getAttribute('data-plano') || norm(e.textContent);
+    return n === nome;
+  });
+  if (!el) return false;
+  const card = el.closest('[class*="CardContentContainer"]') || el;
+  if ((card.tagName || '') === 'A') return false;
+  card.click();
+  return true;
+}"""
+
+
+def _resumo_ainda_vazio(page) -> bool:
+    return "temos opções sob medida" in (texto_do_cotador(page) or "").lower()
+
+
+def _clicar_card_plano(s, lugar, nome: str) -> None:
+    """Clica no card (DOM click no container). Playwright click no centro acertaria «Detalhes do plano»."""
+    botao = sel.botao_plano(lugar, nome)
+    if botao.count():
+        try:
+            botao.first.scroll_into_view_if_needed(timeout=2000)
+        except Exception:  # noqa: BLE001
+            pass
+    for _ in range(3):
+        clicou = False
+        for raiz in (s.page, lugar):
+            try:
+                if raiz.evaluate(_JS_CLICAR_PLANO, nome):
+                    clicou = True
+                    break
+            except Exception:  # noqa: BLE001
+                continue
+        if not clicou and botao.count():
+            botao.first.click(force=True)
+            clicou = True
+        if not clicou:
+            break
+        _pausar(s)
+        if not _resumo_ainda_vazio(s.page):
+            return
+        time.sleep(0.6)
+
+
 def selecionar_plano(s: Sessao, a: Andamento) -> None:
     """Passo 3. O ensaio PARA aqui, com o plano selecionado, sem Gerar orçamento."""
     _aviso_etapa(s, a, "planos")
     fechar_overlays(s.page)
-    lugar, p, alvo = _lugar(s), a.base, a.alvo
-    if not esperar_ate(
-        lambda: bool(sel.nomes_dos_planos(_lugar(s)))
-        or _visivel(_lugar(s).get_by_text(sel.TEXTO_SELECIONAR_PLANO)),
-        s.t("timeout_tela_ms") / 1000,
-    ):
+    p, alvo = a.base, a.alvo
+    # O título «Selecionar o plano» aparece antes do POST /plans/prices (mapa 02_ERRO_planos:
+    # heading visível, cards vazios, POST ainda pendente). timeout_tela_ms (60 s) não chega.
+    prazo_grade_s = max(s.t("timeout_tela_ms") / 1000, 180)
+    if not esperar_ate(lambda: any(sel.nomes_dos_planos(l) for l in _lugares(s)), prazo_grade_s):
         raise ErroFluxo("a grade de planos não apareceu", "planos")
-    lugar = _lugar(s)
+    lugar = _lugar_com_grade(s)
     _clicar_opcao(sel.botao_vidas_unico_plano(lugar))
     _pausar(s)
     acomodacao = alvo.acomodacao or p.acomodacao
@@ -524,23 +590,11 @@ def selecionar_plano(s: Sessao, a: Andamento) -> None:
     _pausar(s)
     _clicar_opcao(sel.radio_copart(lugar, copart))
     _pausar(s)
-    botao = sel.botao_plano(lugar, alvo.nome)
-    if not botao.count():
-        nomes = sel.nomes_dos_planos(lugar)
+    nomes = sel.nomes_dos_planos(lugar)
+    if alvo.nome not in nomes and not sel.botao_plano(lugar, alvo.nome).count():
         raise ErroFluxo(f"'{alvo.nome}' não está na grade da Porto. Nomes que o robô viu: "
                         f"{'; '.join(nomes[:40])}", "planos")
-    try:
-        botao.first.scroll_into_view_if_needed(timeout=2000)
-    except Exception:  # noqa: BLE001
-        pass
-    botao.first.click()
-    _pausar(s)
-    if not esperar_ate(
-        lambda: "temos opções sob medida" not in (texto_do_cotador(s.page) or "").lower(),
-        8,
-    ):
-        # simulador não tem esse placeholder; segue se o nome já está no resumo
-        pass
+    _clicar_card_plano(s, lugar, alvo.nome)
     texto = texto_do_cotador(s.page)
     resumo = ex.ler_resumo_passo3(texto)
     if resumo["plano"] and norm(alvo.nome) not in norm(resumo["plano"]) and not resumo["selecionado"]:
