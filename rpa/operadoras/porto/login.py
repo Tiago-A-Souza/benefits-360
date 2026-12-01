@@ -50,8 +50,20 @@ def _sessao_nova(s) -> None:
     agora = _agora()
     aprender(pasta, "sessao_login_em", agora.isoformat())
     aprender(pasta, "sessao_viva_em", agora.isoformat())
+    aprender(pasta, "login_bloqueado_em", "")
     s.log.info("Login feito.")
     s.aviso("login_ok", sessao_ativa=False)
+
+
+def _marcar_bloqueio(s) -> None:
+    aprender(s.cfg["saida"]["pasta"], "login_bloqueado_em", _agora().isoformat())
+
+
+def _pode_preencher_login(s) -> bool:
+    """Depois do aviso vermelho ou com o token do cotador morto, digitar CPF/senha dispara o bloqueio de novo."""
+    if getattr(s, "_cotador_expirou", False):
+        return False
+    return not bool(aprendido(s.cfg["saida"]["pasta"]).get("login_bloqueado_em"))
 
 
 def _marcar(s, chave: str, mensagem: str, captura: str | None = None, login_vazio: bool = False) -> None:
@@ -244,6 +256,7 @@ def _reusar_sessao(s) -> bool:
     if cotador_pronto(s.page):
         _marcar(s, "logado", "Sessão do portal ainda aberta: não precisa entrar de novo.")
         return True
+    s._cotador_expirou = True
     s.log.info("O cotador ficou em Carregando (autorização recusada). Tentando pela home do Corretor Online.")
     login_url = ((s.cfg.get("urls") or {}).get("login") or "").strip()
     if login_url.startswith("http"):
@@ -262,8 +275,10 @@ def _reusar_sessao(s) -> bool:
             fechar_overlays(s.page)
             esperar_ate(lambda: cotador_pronto(s.page), min(20.0, int(s.t("timeout_tela_ms") or 0) / 1000))
             if cotador_pronto(s.page):
+                s._cotador_expirou = False
                 _marcar(s, "logado", "Sessão do portal ainda aberta: não precisa entrar de novo.")
                 return True
+    s._cotador_expirou = True
     s.log.info("A autorização do cotador expirou. Vai entrar de novo.")
     return False
 
@@ -438,6 +453,20 @@ def _pedir_clique_entrar(s, fim: float) -> float:
     return max(fim, time.monotonic() + extra)
 
 
+def _pedir_login_manual(s, fim: float) -> float:
+    """Não digita CPF/senha: no perfil já marcado isso reabre o aviso vermelho."""
+    try:
+        s.page.bring_to_front()
+    except Exception:  # noqa: BLE001
+        pass
+    s.aviso("login_aguardando")
+    _marcar(s, "aguardando reCAPTCHA",
+            "A sessão do cotador expirou. Na janela do portal, entre com CPF e senha e clique em ENTRAR "
+            "somente se o aviso vermelho não estiver na tela. O robô não preenche sozinho neste passo.")
+    extra = int(s.cfg["execucao"].get("timeout_codigo_ms", 300000)) / 1000
+    return max(fim, time.monotonic() + extra)
+
+
 def _tentar_login(s, cofre, login: dict, parar, codigo_susep: str) -> None:
     page, log = s.page, s.log
     if _visivel(sel.captcha_desafio(page)):
@@ -483,6 +512,7 @@ def _tentar_login(s, cofre, login: dict, parar, codigo_susep: str) -> None:
                     raise _erro("recusadas")
             if _visivel(page.get_by_text(sel.TEXTO_BLOQUEIO_AUTOMACAO)):
                 bloqueios += 1
+                _marcar_bloqueio(s)
                 _marcar(s, "aguardando reCAPTCHA",
                         "O portal recusou o acesso. Neste aviso o ENTRAR não vale: fecho o modal e abro o login "
                         "de novo." if bloqueios == 1 else
@@ -508,6 +538,15 @@ def _tentar_login(s, cofre, login: dict, parar, codigo_susep: str) -> None:
                     if not esperar_ate(lambda: _login_a_vista(s.page), s.t("timeout_tela_ms") / 1000):
                         raise _erro("bloqueio_acesso")
                 fim = max(fim, time.monotonic() + 90)
+                continue
+            if not _pode_preencher_login(s) and not digitou["cpf"]:
+                if _visivel(page.get_by_text(sel.TEXTO_BLOQUEIO_AUTOMACAO)):
+                    _marcar_bloqueio(s)
+                    raise _erro("bloqueio_acesso")
+                if not esperando_entrar:
+                    fim = _pedir_login_manual(s, fim)
+                    esperando_entrar = True
+                time.sleep(0.4)
                 continue
             if _visivel(sel.login_campo_cpf(page)) and not digitou["cpf"]:
                 s.mapa.login_digitado = True
@@ -542,4 +581,6 @@ def _tentar_login(s, cofre, login: dict, parar, codigo_susep: str) -> None:
         raise
     except Exception as e:  # noqa: BLE001
         raise ErroLogin(_erro("falha").args[0], "falha") from None
+    if esperando_entrar and not _pode_preencher_login(s):
+        raise _erro("sessao_expirou")
     raise _erro("captcha" if esperando_entrar else "sem_resposta")
