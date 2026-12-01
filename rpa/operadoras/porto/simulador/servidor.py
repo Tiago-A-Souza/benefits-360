@@ -198,7 +198,7 @@ class Simulador:
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(corpo)))
                 if sid:
-                    self.send_header("Set-Cookie", f"sid={sid}; Path=/")
+                    self.send_header("Set-Cookie", f"sid={sid}; Path=/; Max-Age=86400")
                 self.end_headers()
                 self.wfile.write(corpo)
 
@@ -208,7 +208,7 @@ class Simulador:
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(corpo)))
                 if sid:
-                    self.send_header("Set-Cookie", f"sid={sid}; Path=/")
+                    self.send_header("Set-Cookie", f"sid={sid}; Path=/; Max-Age=86400")
                 self.end_headers()
                 self.wfile.write(corpo)
 

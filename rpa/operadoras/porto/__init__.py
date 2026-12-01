@@ -32,7 +32,7 @@ class Porto(Operadora):
         "urls": {"login": "https://corretor.portoseguro.com.br/",
                  "cotador": "https://www.saude.portoseguro.com.br/corretor/cotar"},
         "execucao": {"timeout_padrao_ms": 30000, "timeout_login_ms": 60000, "timeout_codigo_ms": 300000,
-                     "sair_do_portal_min": 3, "timeout_emissao_ms": 180000, "timeout_tela_ms": 60000,
+                     "sair_do_portal_min": 30, "timeout_emissao_ms": 180000, "timeout_tela_ms": 60000,
                      "timeout_download_ms": 120000},
         "emissao_liberada": False,
         "padroes": {"susep": "AAAAAA", "produto": "Saude", "comissao": COMISSAO_K001,
@@ -177,8 +177,8 @@ class Porto(Operadora):
                    "ENTRAR: clique você na janela do portal. Se a janela não estiver visível, ligue "
                    "“Mostrar a janela do portal” e peça de novo.",
         "bloqueio_acesso": "O portal da {op} recusou o acesso (aviso vermelho: não conseguimos validar). "
-                           "Neste aviso o ENTRAR não vale. Feche o X do modal, clique em Tentar de novo e "
-                           "só clique em ENTRAR quando o aviso vermelho não estiver na tela.",
+                           "Neste aviso o ENTRAR não vale. Feche o X, espere uns 10 minutos e tente de novo "
+                           "uma vez. Só clique em ENTRAR quando o aviso vermelho não estiver na tela.",
         "sem_susep": "O código SUSEP guardado no robô não está na lista do portal. O campo SUSEP do robô "
                      "precisa ser um dos códigos do dropdown (o sufixo (P) não precisa ser digitado).",
         "sem_botao_entrada": "O robô parou na primeira página da {op}: não achei o botão «Acessar o Corretor "
