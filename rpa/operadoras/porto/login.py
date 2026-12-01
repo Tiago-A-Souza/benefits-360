@@ -21,8 +21,8 @@ from nucleo.texto import so_digitos
 
 from . import seletores as sel
 from .telas import (
-    _visivel, esperar_ate, fechar_banners_entrada, logado, login_na_tela,
-    tela_susep,
+    _visivel, esperar_ate, fechar_banners_entrada, fechar_overlays, logado,
+    login_na_tela, tela_susep,
 )
 
 OPERADORA = ("porto", "Porto Seguro")
@@ -210,8 +210,34 @@ def _abrir_janela_corretor(s) -> None:
     raise _erro("sem_janela_login" if tentou else "sem_botao_entrada")
 
 
+def _reusar_sessao(s) -> bool:
+    """Se o perfil do navegador ainda tem cookie válido, abre o cotador e não passa pelo reCAPTCHA."""
+    if not aprendido(s.cfg["saida"]["pasta"]).get("sessao_login_em"):
+        return False
+    url = ((s.cfg.get("urls") or {}).get("cotador") or "").strip()
+    if not url.startswith("http"):
+        return False
+    _marcar(s, "abrindo login", "Tentando a sessão que já estava aberta no portal.")
+    try:
+        s.page.goto(url, wait_until="domcontentloaded")
+    except Exception:  # noqa: BLE001
+        return False
+    try:
+        s.page.wait_for_load_state("domcontentloaded")
+    except Exception:  # noqa: BLE001
+        pass
+    fechar_banners_entrada(s.page)
+    fechar_overlays(s.page)
+    if logado(s.page) and not login_na_tela(s.page) and not tela_susep(s.page):
+        _marcar(s, "logado", "Sessão do portal ainda aberta: não precisa entrar de novo.")
+        return True
+    return False
+
+
 def _abrir_login(s) -> None:
     """Página pública → recusa localização/cookies → «Acessar o Corretor Online» → modal de login."""
+    if _reusar_sessao(s):
+        return
     _marcar(s, "abrindo login", "Abrindo a página pública do Corretor Online.")
     s.page.goto(s.cfg["urls"]["login"], wait_until="domcontentloaded")
     fechar_banners_entrada(s.page)

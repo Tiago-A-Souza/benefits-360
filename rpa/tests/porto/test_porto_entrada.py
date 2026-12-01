@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import time
 
 import pytest
 import yaml
@@ -266,6 +267,7 @@ def test_bloqueio_de_automacao_nao_e_senha_errada():
     frase = mensagem_login("bloqueio_acesso", "Porto Seguro", Porto.mensagens_login)
     assert "ENTRAR não vale" in frase
     assert "aviso vermelho" in frase
+    assert "10 minutos" in frase
     assert "clique você" not in frase.lower()
 
 
@@ -376,3 +378,49 @@ def test_entrar_pela_pagina_publica_abre_janela_e_loga(tmp_path, sim):
     mapas = list((tmp_path / "saida" / "porto" / "mapa").rglob("*.png"))
     assert any("entrada_porto" in p.name for p in mapas)
     assert not any(COD.lower() in p.name.lower() for p in mapas)
+
+
+def test_logado_no_cotador_gatsby():
+    """O cotador real é /corretor/cotar, sem iframe#cotador e sem o nome EDLAINE da home antiga."""
+    with sync_playwright() as pw:
+        page = pw.chromium.launch(headless=True).new_page()
+        page.route(
+            "https://www.saude.portoseguro.com.br/corretor/cotar",
+            lambda r: r.fulfill(status=200, content_type="text/html",
+                                body="<html><body><h1>Vidas</h1></body></html>"),
+        )
+        page.goto("https://www.saude.portoseguro.com.br/corretor/cotar")
+        assert logado(page)
+        page.route(
+            "https://corretor.portoseguro.com.br/corretoronline",
+            lambda r: r.fulfill(status=200, content_type="text/html",
+                                body="<html><body><button>Acessar o Corretor Online</button></body></html>"),
+        )
+        page.goto("https://corretor.portoseguro.com.br/corretoronline")
+        assert not logado(page)
+        page.context.browser.close()
+
+
+def test_segunda_entrada_reusa_a_sessao_sem_novo_login(tmp_path, sim):
+    """Cookie no perfil_navegador: a 2ª cotação não passa de novo pelo CPF/senha/reCAPTCHA."""
+    avisos = []
+    with sync_playwright() as pw:
+        s, contexto = _sessao(tmp_path, sim, pw, avisos)
+        entrar(s)
+        assert logado(s.page)
+        n = sim.tentativas_login
+        assert n >= 1
+        contexto.close()
+        time.sleep(0.5)
+
+        from nucleo.navegador import abrir
+        contexto, page = abrir(pw, s.cfg)
+        s.contexto, s.page = contexto, page
+        entrar(s)
+        assert logado(s.page)
+        assert sim.tentativas_login == n
+        contexto.close()
+    etapas = [d.get("etapa") for t, d in avisos if t == "etapa"]
+    assert etapas.count("CPF e senha enviados") == 1
+    logs = "".join(p.read_text(encoding="utf-8") for p in (tmp_path / "saida" / "porto" / "logs").glob("*.log"))
+    assert "não precisa entrar de novo" in logs.lower() or "sessão do portal ainda aberta" in logs.lower()

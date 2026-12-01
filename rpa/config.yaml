@@ -186,7 +186,7 @@ operadoras:
       timeout_tela_ms: 60000
       timeout_emissao_ms: 180000
       timeout_download_ms: 120000
-      sair_do_portal_min: 3
+      sair_do_portal_min: 30
     padroes:
       susep: "AAAAAA"
       comissao: "K001 | ag1(100%) | ag2(100%) | ag3(0%) | Corretagem(5%)"
