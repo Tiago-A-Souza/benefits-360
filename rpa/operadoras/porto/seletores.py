@@ -57,6 +57,8 @@ TEXTO_CALCULADA = re.compile(r"cota[cç][aã]o n[ºo°]?\s*\d+\s+foi calculada",
 TEXTO_CEP_INVALIDO = rx("Insira um CEP válido")
 TEXTO_FALTAM_VIDAS = re.compile(r"Quantidade de vidas.+(Faltam|Ultrapassou)", re.I)
 TEXTO_BANNER_DUVIDAS = rx("Está com dúvidas sobre como utilizar o novo sistema de cotação")
+# SPA Gatsby em /cotar antes do POST /authorization (ou depois de 401): só o parágrafo «Carregando».
+TEXTO_CARREGANDO = re.compile(r"^\s*Carregando\s*\.*\s*$", re.I)
 TEXTO_PESQUISA_ANUAL = re.compile(
     r"Pesquisa Anual.{0,24}Corretores|Sua opini[aã]o [eé] essencial", re.I)
 TEXTO_CONDICAO_ESPECIAL = re.compile(r"Condi[cç][aã]o Especial Sa[uú]de", re.I)

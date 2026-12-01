@@ -50,9 +50,37 @@ def login_na_tela(page) -> bool:
         return False
 
 
+def cotador_pronto(page) -> bool:
+    """A UI do cotador (lista, dados ou produto). «Carregando» em /cotar não conta."""
+    try:
+        if page.is_closed():
+            return False
+        lugar = cotador(page)
+        if _visivel(sel.botao_criar_nova(lugar)) or _visivel(sel.campo_cnpj(lugar)):
+            return True
+        return _visivel(lugar.get_by_text(sel.TEXTO_DADOS_INICIAIS)) \
+            or _visivel(lugar.get_by_text(sel.TEXTO_SELECIONE_PRODUTO)) \
+            or _visivel(lugar.get_by_text(sel.TEXTO_SELECIONAR_PLANO)) \
+            or _visivel(lugar.get_by_text(sel.TEXTO_PRODUTO_VIDAS))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def cotador_so_carregando(page) -> bool:
+    """Gatsby em /cotar com «Carregando» e sem UI — típico de POST /authorization 401."""
+    try:
+        if sel.ROTA_COTAR not in sel.caminho(page) or cotador_pronto(page):
+            return False
+        return _visivel(page.get_by_text(sel.TEXTO_CARREGANDO))
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def logado(page) -> bool:
     try:
         if page.is_closed() or login_na_tela(page) or tela_susep(page):
+            return False
+        if cotador_so_carregando(page):
             return False
         path = sel.caminho(page)
         return path.startswith(sel.ROTA_HOME) or path.startswith("/novocol") \
@@ -161,10 +189,11 @@ def fechar_banners_entrada(page) -> None:
 
 
 def na_tela_do_cotador(page) -> bool:
+    """UI pronta. A URL /cotar sozinha (SPA em Carregando) não conta."""
     try:
-        if _visivel(page.locator("iframe#cotador")) or "cotar" in sel.caminho(page):
+        if _visivel(page.locator("iframe#cotador")):
             return True
-        return _visivel(sel.botao_criar_nova(cotador(page)))
+        return cotador_pronto(page)
     except Exception:  # noqa: BLE001
         return False
 

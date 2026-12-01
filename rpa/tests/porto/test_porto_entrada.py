@@ -14,7 +14,10 @@ from nucleo.texto import so_digitos
 from operadoras.porto import seletores as sel
 from operadoras.porto.login import _clicar_acessar_corretor, entrar
 from operadoras.porto.simulador.servidor import Simulador
-from operadoras.porto.telas import _visivel, fechar_banners_entrada, logado
+from operadoras.porto.telas import (
+    _visivel, cotador_pronto, cotador_so_carregando, fechar_banners_entrada,
+    logado, na_tela_do_cotador,
+)
 
 COD = "AAAAAA"
 
@@ -399,6 +402,42 @@ def test_logado_no_cotador_gatsby():
         page.goto("https://corretor.portoseguro.com.br/corretoronline")
         assert not logado(page)
         page.context.browser.close()
+
+
+def test_carregando_no_cotar_nao_e_sessao_logada():
+    """POST /authorization 401: a SPA fica em Carregando. URL /cotar não vale como logado."""
+    html = ("<html><body><p>Está com dúvidas sobre como utilizar o novo sistema de cotação?</p>"
+            "<p>Carregando</p></body></html>")
+    with sync_playwright() as pw:
+        page = pw.chromium.launch(headless=True).new_page()
+        page.route(
+            "https://www.saude.portoseguro.com.br/corretor/cotar",
+            lambda r: r.fulfill(status=200, content_type="text/html", body=html),
+        )
+        page.goto("https://www.saude.portoseguro.com.br/corretor/cotar")
+        assert cotador_so_carregando(page)
+        assert not cotador_pronto(page)
+        assert not na_tela_do_cotador(page)
+        assert not logado(page)
+        page.context.browser.close()
+
+
+def test_reuso_recusa_cotador_so_carregando(tmp_path, sim):
+    """Cookie velho + Gatsby em Carregando: não trata como sessão reutilizável."""
+    from nucleo.configuracao import aprender
+    from operadoras.porto.login import _reusar_sessao
+
+    avisos = []
+    hung = "https://www.saude.portoseguro.com.br/corretor/cotar"
+    with sync_playwright() as pw:
+        s, contexto = _sessao(tmp_path, sim, pw, avisos)
+        s.cfg.setdefault("urls", {})["cotador"] = hung
+        aprender(s.cfg["saida"]["pasta"], "sessao_login_em", "2026-12-01T00:00:00")
+        s.page.route(hung, lambda r: r.fulfill(
+            status=200, content_type="text/html",
+            body="<html><body><p>Carregando</p></body></html>"))
+        assert _reusar_sessao(s) is False
+        contexto.close()
 
 
 def test_segunda_entrada_reusa_a_sessao_sem_novo_login(tmp_path, sim):

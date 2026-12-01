@@ -23,9 +23,9 @@ from . import extracao as ex
 from . import seletores as sel
 from .pedido import Pedido
 from .telas import (
-    _visivel, cotador, comissao_na_tela, empresa_preenchida, esperar_ate,
-    fechar_overlays, login_na_tela, na_tela_do_cotador, saiu_de_dados_iniciais,
-    texto_do_cotador,
+    _visivel, cotador, cotador_pronto, cotador_so_carregando, comissao_na_tela,
+    empresa_preenchida, esperar_ate, fechar_overlays, login_na_tela,
+    na_tela_do_cotador, saiu_de_dados_iniciais, texto_do_cotador,
 )
 
 
@@ -201,7 +201,7 @@ def _abrir_atalho_cotador(s: Sessao) -> None:
 def ir_ao_cotador(s: Sessao) -> None:
     page = s.page
     fechar_overlays(page)
-    if na_tela_do_cotador(page):
+    if cotador_pronto(page):
         return
     url = (s.cfg.get("urls") or {}).get("cotador")
     if url:
@@ -216,9 +216,21 @@ def ir_ao_cotador(s: Sessao) -> None:
             pass
         page = s.page
         fechar_overlays(page)
-    if not na_tela_do_cotador(s.page):
+    if cotador_pronto(s.page):
+        fechar_overlays(s.page)
+        return
+    # POST /authorization 401 deixa a SPA em «Carregando»: o token vem da home do Corretor Online.
+    if cotador_so_carregando(s.page) or not na_tela_do_cotador(s.page):
+        login_url = ((s.cfg.get("urls") or {}).get("login") or "").strip()
+        if login_url.startswith("http") and sel.ROTA_COTAR in sel.caminho(s.page):
+            try:
+                s.page.goto(login_url, wait_until="domcontentloaded")
+            except Exception:  # noqa: BLE001
+                pass
+            fechar_overlays(s.page)
         _abrir_atalho_cotador(s)
-    esperar_ate(lambda: na_tela_do_cotador(s.page), s.t("timeout_tela_ms") / 1000)
+    if not esperar_ate(lambda: cotador_pronto(s.page), s.t("timeout_tela_ms") / 1000):
+        raise ErroFluxo("o cotador ficou em Carregando e não mostrou Criar nova cotação", "inicio")
     fechar_overlays(s.page)
 
 
@@ -227,6 +239,9 @@ def criar_nova_cotacao(s: Sessao, a: Andamento) -> None:
     _aviso_etapa(s, a, "inicio")
     ir_ao_cotador(s)
     lugar = _lugar(s)
+    if _visivel(sel.campo_cnpj(lugar)):
+        _mapa(s, "dados")
+        return
     botao = esperar_visivel(sel.botao_criar_nova(lugar), s.t("timeout_tela_ms"), "Criar nova cotação", "inicio")
     botao.click()
     _pausar(s)
