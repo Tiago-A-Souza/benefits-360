@@ -21,8 +21,8 @@ from nucleo.texto import so_digitos
 
 from . import seletores as sel
 from .telas import (
-    _visivel, esperar_ate, fechar_banners_entrada, fechar_overlays, logado,
-    login_na_tela, tela_susep,
+    _visivel, cotador_pronto, cotador_so_carregando, esperar_ate,
+    fechar_banners_entrada, fechar_overlays, logado, login_na_tela, tela_susep,
 )
 
 OPERADORA = ("porto", "Porto Seguro")
@@ -210,8 +210,17 @@ def _abrir_janela_corretor(s) -> None:
     raise _erro("sem_janela_login" if tentou else "sem_botao_entrada")
 
 
+def _prazo_reuso_s(s) -> float:
+    """Espera curta pela UI. timeout_tela_ms inteiro deixava o 401 em «Carregando» por 60 s."""
+    return min(12.0, max(2.0, int(s.t("timeout_tela_ms") or 0) / 5000))
+
+
 def _reusar_sessao(s) -> bool:
-    """Se o perfil do navegador ainda tem cookie válido, abre o cotador e não passa pelo reCAPTCHA."""
+    """Se o perfil do navegador ainda tem cookie válido, abre o cotador e não passa pelo reCAPTCHA.
+
+    URL /cotar sozinha não basta: depois de reiniciar o Chromium o Gatsby fica em «Carregando»
+    com POST /cotador/authorization 401 (token da aba morreu). Aí tenta o atalho da home.
+    """
     if not aprendido(s.cfg["saida"]["pasta"]).get("sessao_login_em"):
         return False
     url = ((s.cfg.get("urls") or {}).get("cotador") or "").strip()
@@ -228,9 +237,34 @@ def _reusar_sessao(s) -> bool:
         pass
     fechar_banners_entrada(s.page)
     fechar_overlays(s.page)
-    if logado(s.page) and not login_na_tela(s.page) and not tela_susep(s.page):
+    prazo = _prazo_reuso_s(s)
+    esperar_ate(lambda: cotador_pronto(s.page) or _login_a_vista(s.page), prazo)
+    if _login_a_vista(s.page):
+        return False
+    if cotador_pronto(s.page):
         _marcar(s, "logado", "Sessão do portal ainda aberta: não precisa entrar de novo.")
         return True
+    s.log.info("O cotador ficou em Carregando (autorização recusada). Tentando pela home do Corretor Online.")
+    login_url = ((s.cfg.get("urls") or {}).get("login") or "").strip()
+    if login_url.startswith("http"):
+        try:
+            s.page.goto(login_url, wait_until="domcontentloaded")
+        except Exception:  # noqa: BLE001
+            return False
+        fechar_banners_entrada(s.page)
+        fechar_overlays(s.page)
+        esperar_ate(lambda: logado(s.page) or _login_a_vista(s.page), prazo)
+        if _login_a_vista(s.page):
+            return False
+        if logado(s.page):
+            from .etapas import _abrir_atalho_cotador
+            _abrir_atalho_cotador(s)
+            fechar_overlays(s.page)
+            esperar_ate(lambda: cotador_pronto(s.page), min(20.0, int(s.t("timeout_tela_ms") or 0) / 1000))
+            if cotador_pronto(s.page):
+                _marcar(s, "logado", "Sessão do portal ainda aberta: não precisa entrar de novo.")
+                return True
+    s.log.info("A autorização do cotador expirou. Vai entrar de novo.")
     return False
 
 
@@ -327,14 +361,16 @@ def entrar(s, pode_parar: bool = True, insistir: bool = True) -> None:
     s._etapa_login = "abrindo login"
     page, log = s.page, s.log
     parar = s.pediu_parar if pode_parar else (lambda: False)
-    if logado(page) and not login_na_tela(page) and not tela_susep(page):
+    if (logado(page) and not login_na_tela(page) and not tela_susep(page)
+            and not cotador_so_carregando(page) and cotador_pronto(page)):
         _sessao_viva(s)
         s.aviso("login_ok", sessao_ativa=True)
         return
     if not login_na_tela(page) and not tela_susep(page):
         _abrir_login(s)
         page = s.page
-    if logado(page) and not login_na_tela(page) and not tela_susep(page):
+    if (logado(page) and not login_na_tela(page) and not tela_susep(page)
+            and not cotador_so_carregando(page)):
         _sessao_viva(s)
         s.aviso("login_ok", sessao_ativa=True)
         return
