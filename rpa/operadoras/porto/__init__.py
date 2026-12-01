@@ -19,6 +19,7 @@ class Porto(Operadora):
     nome = "Porto Seguro"
     produto = "Cotação Saúde PME"
     cor = "#00A651"
+    sessao_assistida = True
     min_vidas = 3
     max_vidas = 29
     faixas_idade_exata = ("0 - 18",)
@@ -33,7 +34,7 @@ class Porto(Operadora):
                  "cotador": "https://www.saude.portoseguro.com.br/corretor/cotar"},
         "execucao": {"timeout_padrao_ms": 30000, "timeout_login_ms": 60000, "timeout_codigo_ms": 300000,
                      "sair_do_portal_min": 0, "timeout_emissao_ms": 180000, "timeout_tela_ms": 60000,
-                     "timeout_download_ms": 120000},
+                     "timeout_download_ms": 120000, "debug_cdp_porta": 9333},
         "emissao_liberada": False,
         "padroes": {"susep": "AAAAAA", "produto": "Saude", "comissao": COMISSAO_K001,
                     "aceitar_agenciamento": "sim", "acomodacao": "Apartamento",
@@ -71,15 +72,14 @@ class Porto(Operadora):
 
     def configuracao(self, cfg: dict) -> list[dict]:
         return [
-            {"etapa": "login", "faz": "Entra no Corretor Online sozinho, só quando o portal pede, com o CPF, a senha "
-                                      "e o código SUSEP que você guarda em Conexões. Depois do CPF e da senha o portal "
-                                      "abre o dropdown da SUSEP; o robô escolhe o código guardado. Se o login for "
-                                      "protegido por reCAPTCHA, o robô preenche CPF e senha e espera você clicar em "
-                                      "ENTRAR na janela do portal. Não tenta resolver nem burlar. A sessão fica no "
-                                      "navegador do robô.",
-             "campos": [{"tipo": "credenciais", "rotulo": "Login no portal", "senha_max": 64,
+            {"etapa": "login", "faz": "Abre o Chrome instalado (sem o robô no comando). Você faz o login na Porto "
+                                      "nessa janela. Quando a área do corretor abrir, o robô se conecta à mesma "
+                                      "sessão e segue o fluxo (SUSEP já escolhida, plano, ensaio até o passo 3). "
+                                      "Não digita senha. O cofre antigo continua opcional.",
+             "campos": [{"tipo": "credenciais", "rotulo": "Login no portal (opcional)", "senha_max": 64,
                          "campos": self.campos_login(),
-                         "ajuda": "CPF, senha e SUSEP ficam no cofre do Windows (NewportCotacoes/porto). A senha nunca volta para a tela."},
+                         "ajuda": "Neste modo a senha fica no Chrome. O cofre do Windows (NewportCotacoes/porto) "
+                                  "continua disponível, mas não é obrigatório."},
                         {"chave": "tempos.sair_do_portal_min", "rotulo": "Sair do portal depois de (minutos sem pedidos)",
                          "tipo": "numero", "minimo": 0, "maximo": 720,
                          "ajuda": "0 = não sai. A sessão fica no Chrome do robô e o próximo pedido não pede login."}]},
@@ -170,10 +170,29 @@ class Porto(Operadora):
         from .login import entrar
         entrar(sessao)
 
+    def exige_cofre(self, cfg: dict) -> bool:
+        from .sessao_assistida import modo_assistido
+        return not modo_assistido(cfg)
+
+    def abrir_navegador(self, pw, cfg, *, conectar: bool = False, parar=None, avisar=None):
+        from .sessao_assistida import abrir_navegador
+        return abrir_navegador(pw, cfg, conectar=conectar, parar=parar, avisar=avisar)
+
+    def encerrar_navegador(self, cfg) -> None:
+        from .sessao_assistida import encerrar_chrome, modo_assistido
+        if modo_assistido(cfg):
+            encerrar_chrome(cfg)
+
     CAMPOS_LOGIN = [{"chave": "cpf", "rotulo": "CPF", "tipo": "cpf", "artigo": "o"},
                     {"chave": "senha", "rotulo": "Senha", "tipo": "senha", "artigo": "a"},
                     {"chave": "susep", "rotulo": "SUSEP", "tipo": "texto", "artigo": "o"}]
     mensagens_login = {
+        "sessao_ausente": "Não há sessão da Porto. Em Conexões, clique em Conectar à Porto e faça o login "
+                          "no Chrome que abrir (o robô não digita senha).",
+        "sessao_expirou": "A sessão da Porto expirou. Conecte de novo.",
+        "sem_chrome": "Não achei o Google Chrome instalado. Instale o Chrome neste computador e clique "
+                      "em Conectar à Porto de novo.",
+        "cdp_bind": "A porta de depuração do Chrome não ficou só em 127.0.0.1. O robô fechou o Chrome.",
         "captcha": "O login da {op} é protegido por reCAPTCHA. O robô preenche CPF e senha e não clica em "
                    "ENTRAR: clique você na janela do portal. Se a janela não estiver visível, ligue "
                    "“Mostrar a janela do portal” e peça de novo.",
@@ -197,8 +216,8 @@ class Porto(Operadora):
 
     def textos_tela(self) -> dict:
         return {
-            "passo_login": "Em Conexões da Porto, guarde CPF, senha e o código SUSEP do dropdown (depois do login). Ficam no cofre do Windows (NewportCotacoes/porto). Se o login for protegido por reCAPTCHA, o robô preenche os campos e espera você clicar em ENTRAR na janela do portal.",
-            "aguardando_portal": "O login da Porto é protegido por reCAPTCHA. O robô já preencheu CPF e senha: clique em ENTRAR na janela do portal. Depois disso o robô escolhe a SUSEP sozinho.",
+            "passo_login": "Em Conexões, clique em Conectar à Porto. Abre o Chrome; faça o login você (ou use o preenchimento do navegador). O robô não digita senha. Quando a área do corretor abrir, o robô continua sozinho.",
+            "aguardando_portal": "Faça o login da Porto no Chrome que abriu. O robô não digita senha: espera a área do corretor aparecer.",
             "passo_nova": "CNPJ, vidas por faixa (idade exata de 0 a 18), operadora atual e os planos pelo nome da grade. Cada plano vira uma cotação e um PDF, sempre por Criar nova cotação.",
             "perguntas": {
                 "versoes": [

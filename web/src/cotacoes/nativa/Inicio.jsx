@@ -38,6 +38,7 @@ export default function Inicio({
   }, [recarregarSinal]);
 
   const tarefasLogin = (operadoras || []).filter((op) => {
+    if (op.sessao_assistida) return false;
     const login = op.login || {};
     return !(login.guardadas && !login.recusadas);
   });

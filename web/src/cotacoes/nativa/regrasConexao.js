@@ -59,6 +59,20 @@ export function camposComEspaco(campos, valores) {
 }
 
 export function acaoLoginDoCartao(op, status, { atual, naFila } = {}) {
+  if (op && op.sessao_assistida) {
+    if (status === "conectado" || status === "ocupado") {
+      const livre = status === "conectado" && !atual && !(naFila || []).length;
+      return {
+        tipo: "sair",
+        rotulo: "Sair do portal agora",
+        livre,
+        title: livre
+          ? "O robô fecha o Chrome da Porto; a sessão fica no perfil. Clique em Conectar à Porto para abrir de novo."
+          : "Dá para sair do portal quando o robô parar.",
+      };
+    }
+    return { tipo: "conectar", rotulo: "Conectar à Porto" };
+  }
   const login = (op && op.login) || {};
   if (!login.guardadas) return { tipo: "cadastrar", rotulo: "Cadastrar o login" };
   if (login.recusadas) return { tipo: "atualizar", rotulo: "Atualizar a senha" };

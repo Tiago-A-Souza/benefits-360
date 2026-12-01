@@ -187,6 +187,7 @@ operadoras:
       timeout_emissao_ms: 180000
       timeout_download_ms: 120000
       sair_do_portal_min: 0            # 0 = não sai; a sessão do cotador fica no Chrome do robô
+      debug_cdp_porta: 9333            # Chrome da sessão assistida; só 127.0.0.1
     padroes:
       susep: "AAAAAA"
       comissao: "K001 | ag1(100%) | ag2(100%) | ag3(0%) | Corretagem(5%)"

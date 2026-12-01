@@ -357,10 +357,37 @@ def _escolher_susep(s, codigo: str) -> None:
     esperar_ate(lambda: logado(page), 15)
 
 
+def _entrar_assistido(s) -> None:
+    """Chrome já aberto pelo corretor: o robô não digita senha e não tenta o login sozinho."""
+    from .sessao_assistida import MENSAGEM_AUSENTE, MENSAGEM_EXPIRADA
+    page = s.page
+    if login_na_tela(page) or tela_susep(page):
+        raise ErroLogin(MENSAGEM_EXPIRADA, "sessao_expirou")
+    if logado(page) and not cotador_so_carregando(page):
+        if not cotador_pronto(page):
+            try:
+                from .etapas import _abrir_atalho_cotador
+                _abrir_atalho_cotador(s)
+            except Exception:  # noqa: BLE001
+                pass
+            page = s.page
+            if login_na_tela(page):
+                raise ErroLogin(MENSAGEM_EXPIRADA, "sessao_expirou")
+        _sessao_viva(s)
+        s.aviso("login_ok", sessao_ativa=True)
+        return
+    raise ErroLogin(MENSAGEM_AUSENTE if not login_na_tela(s.page) else MENSAGEM_EXPIRADA,
+                    "sessao_expirou" if login_na_tela(s.page) else "sessao_ausente")
+
+
 def entrar(s, pode_parar: bool = True, insistir: bool = True) -> None:
+    from .sessao_assistida import modo_assistido
     s._etapa_login = "abrindo login"
     page, log = s.page, s.log
     parar = s.pediu_parar if pode_parar else (lambda: False)
+    if modo_assistido(s.cfg):
+        _entrar_assistido(s)
+        return
     if (logado(page) and not login_na_tela(page) and not tela_susep(page)
             and not cotador_so_carregando(page) and cotador_pronto(page)):
         _sessao_viva(s)

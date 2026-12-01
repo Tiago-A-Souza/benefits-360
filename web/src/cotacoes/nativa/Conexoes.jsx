@@ -22,9 +22,15 @@ export default function Conexoes({
   const [aberto, setAberto] = useState(opLoginInicial);
 
   async function testar(opId) {
+    const op = (operadoras || []).find((o) => o.id === opId);
+    const assistida = !!(op && op.sessao_assistida);
     try {
       const r = await chamarRpa("POST", `/api/conectar/${opId}`);
-      aviso?.("Testando o login: o robô entra no portal sozinho e para na tela de módulos.");
+      aviso?.(
+        assistida
+          ? "Abrindo o Chrome da Porto. Faça o login na janela que abrir; o robô não digita senha."
+          : "Testando o login: o robô entra no portal sozinho e para na tela de módulos.",
+      );
       onReloadOps?.();
       return r;
     } catch (e) {
@@ -98,7 +104,7 @@ export default function Conexoes({
                       {acao.rotulo}
                     </button>
                   ) : null}
-                  {acao?.tipo === "testar" ? (
+                  {acao?.tipo === "testar" || acao?.tipo === "conectar" ? (
                     <button type="button" className="secundario btn-compacto" onClick={() => testar(op.id)}>
                       {acao.rotulo}
                     </button>

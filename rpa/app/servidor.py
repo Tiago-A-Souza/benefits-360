@@ -147,6 +147,7 @@ class Tela:
                 "produto_portal": (cfg.get("padroes") or {}).get("produto", ""),
                 "planos_padrao": list((cfg.get("padroes") or {}).get("planos") or []),
                 "conexao": self.robo.conexao.get(op.id, "desconectado"),
+                "sessao_assistida": bool(getattr(op, "sessao_assistida", False) and not op.exige_cofre(cfg)),
                 "login": {k: v for k, v in credenciais.cofre(cfg, op.id).situacao().items()
                           if k in ("guardadas", "recusadas")},
             }
@@ -300,9 +301,13 @@ class Tela:
         sem_login = self._sem_login([op.id])
         if sem_login:
             return sem_login
-        tid = self.banco.novo_trabalho("conectar", "ensaio", f"Testar login na {op.nome}", 0, 0)
+        cfg = op.config(self.config_total())
+        titulo = (f"Conectar à {op.nome}"
+                  if getattr(op, "sessao_assistida", False) and not op.exige_cofre(cfg)
+                  else f"Testar login na {op.nome}")
+        tid = self.banco.novo_trabalho("conectar", "ensaio", titulo, 0, 0)
         self.robo.enfileirar({"id": tid, "tipo": "conectar", "modo": "ensaio", "operadora": op_id,
-                              "titulo": f"Testar login na {op.nome}"})
+                              "titulo": titulo})
         return JSONResponse({"id": tid})
 
     # ------------------------------------------------------------------ login do portal (cofre do Windows)
@@ -314,6 +319,8 @@ class Tela:
         """Sem login guardado (ou recusado pelo portal) o robô nem abre o portal: a tela leva à engrenagem."""
         for op_id in dict.fromkeys(op_ids):
             op, cofre = self._cofre(op_id)
+            if not op.exige_cofre(op.config(self.config_total())):
+                continue
             sit = cofre.situacao()
             if not sit["guardadas"] or sit["recusadas"]:
                 motivo = "recusadas" if sit["guardadas"] else "sem_credenciais"

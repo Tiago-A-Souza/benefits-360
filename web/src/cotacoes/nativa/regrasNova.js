@@ -35,6 +35,7 @@ export const STATUS_COTACAO = {
   VERIFICAR: "Conferir no portal",
   PULADO: "Já emitida antes",
   PARADO: "Parada",
+  AGUARDANDO_LOGIN: "Aguardando login da Porto",
 };
 
 export const CONEXAO = {
@@ -42,6 +43,7 @@ export const CONEXAO = {
   abrindo: "Abrindo o portal",
   entrando: "Entrando no portal",
   aguardando_portal: "Esperando o portal liberar",
+  aguardando_login: "Aguardando login da Porto",
   aguardando_codigo: "Esperando o código",
   conectado: "Conectado",
   ocupado: "Robô trabalhando",
