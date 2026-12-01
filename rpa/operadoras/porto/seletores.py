@@ -59,6 +59,9 @@ TEXTO_FALTAM_VIDAS = re.compile(r"Quantidade de vidas.+(Faltam|Ultrapassou)", re
 TEXTO_BANNER_DUVIDAS = rx("Está com dúvidas sobre como utilizar o novo sistema de cotação")
 TEXTO_PESQUISA_ANUAL = re.compile(
     r"Pesquisa Anual.{0,24}Corretores|Sua opini[aã]o [eé] essencial", re.I)
+TEXTO_CONDICAO_ESPECIAL = re.compile(r"Condi[cç][aã]o Especial Sa[uú]de", re.I)
+TEXTO_FAIXA_00_18 = re.compile(r"00 a 18 anos", re.I)
+TEXTO_MAIS_IDADES = re.compile(r"\+\s*Idades", re.I)
 TEXTO_RESPONDA_PESQUISA = re.compile(r"responda\s+aqui", re.I)
 TEXTO_ATALHO_COTADOR = re.compile(r"Cotador e Transmiss[aã]o", re.I)
 TEXTO_EMITIR_SEM_MED = rx("Emitir Sem Medicamentos")
@@ -341,9 +344,17 @@ def atalho_cotador(page: Page) -> Locator:
 def fechar_pesquisa_anual(page: Page) -> Locator:
     """O X do cartaz da Pesquisa Anual. Nunca o botão Responda aqui."""
     caixa = page.locator(
-        "dialog, [role=dialog], [class*='modal'], [class*='overlay'], [class*='banner']"
+        "dialog, [role=dialog], [class*='modal' i], [class*='overlay' i], [class*='banner' i]"
     ).filter(has_text=TEXTO_PESQUISA_ANUAL)
     return caixa.get_by_role("button", name=re.compile(r"^(close|fechar|×|x)$", re.I))
+
+
+def fechar_condicao_especial(page: Page) -> Locator:
+    """O Fechar da campanha «Condição Especial Saúde». Nunca o texto da campanha nem o regulamento."""
+    caixa = page.locator(
+        "dialog, [role=dialog], [class*='modal' i], [class*='overlay' i]"
+    ).filter(has_text=TEXTO_CONDICAO_ESPECIAL)
+    return caixa.get_by_role("button", name=re.compile(r"^\s*fechar\s*$", re.I))
 
 
 def campo_cnpj(lugar) -> Locator:
@@ -383,8 +394,17 @@ def campo_total_vidas(lugar) -> Locator:
 
 
 def select_plano_anterior(lugar) -> Locator:
-    return lugar.get_by_label(re.compile(r"plano anterior", re.I)).or_(
-        lugar.locator("select#plano-anterior, select[name*=anterior i]"))
+    """Portal real (Gatsby, 30/11/2026): <select id=previousPlan name=previousPlan>.
+    Simulador: label «plano anterior» / #plano-anterior."""
+    return lugar.locator(
+        "select#previousPlan, select[name='previousPlan'], select[name*='previousPlan' i], "
+        "select#plano-anterior, select[name*=anterior i]"
+    ).or_(lugar.get_by_label(re.compile(r"plano anterior", re.I)))
+
+
+def campo_distribuicao(lugar, chave: str) -> Locator:
+    """Portal real: <input name=livesDistribution.34-38> (faixa) ou livesDistribution.0-0 (idade exata)."""
+    return lugar.locator(f"input[name='livesDistribution.{chave}']")
 
 
 def select_comissao(lugar) -> Locator:

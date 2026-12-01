@@ -9,11 +9,12 @@ from __future__ import annotations
 
 import re
 import time
+from collections import Counter
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
 
-from nucleo.modelo import ROTULOS, PlanoAlvo, ResultadoPlano
+from nucleo.modelo import LIMITES_POR_ROTULO, ROTULOS, PlanoAlvo, ResultadoPlano
 from nucleo.navegador import ErroDados, ErroFluxo, Parado, esperar_visivel, ligar_parar
 from nucleo.saidas import copiar_para_destino, nome_pdf_arquivo, nome_pdf_destino
 from nucleo.texto import formatar_cnpj, norm, so_digitos
@@ -257,16 +258,59 @@ def dados_iniciais(s: Sessao, a: Andamento) -> None:
     raise ErroFluxo("o portal não saiu de Dados iniciais depois do CNPJ", "dados")
 
 
+def _clicar_texto(lugar, padrao) -> None:
+    try:
+        alvo = lugar.get_by_text(padrao)
+        if alvo.count():
+            alvo.first.click(timeout=2000)
+            time.sleep(0.2)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _preencher_distribuicao(lugar, chave: str, qtd: int) -> bool:
+    campo = sel.campo_distribuicao(lugar, chave)
+    if not campo.count():
+        return False
+    try:
+        campo.first.fill(str(qtd), force=True)
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def _preencher_faixa(lugar, rotulo: str, qtd: int, idades: list[int]) -> None:
     chave = rotulo.replace(" ", "").replace("-", "")
     campo = lugar.locator(f"input[data-faixa='{rotulo}'], input[name='faixa_{chave}']").first
     if campo.count():
         campo.fill(str(qtd))
     if rotulo == "0 - 18" and idades:
-        for i, idade in enumerate(idades):
-            caixa = lugar.locator(f"input[data-idade='{idade}'], input[name='idade_{idade}']").first
+        _clicar_texto(lugar, sel.TEXTO_FAIXA_00_18)
+        for idade, n in Counter(idades).items():
+            caixa = lugar.locator(
+                f"input[data-idade='{idade}'], input[name='idade_{idade}']"
+            ).or_(sel.campo_distribuicao(lugar, f"{idade}-{idade}"))
             if caixa.count():
-                caixa.fill("1")
+                try:
+                    caixa.first.fill(str(n), force=True)
+                except Exception:  # noqa: BLE001
+                    pass
+        return
+    if rotulo == "59+":
+        _clicar_texto(lugar, sel.TEXTO_MAIS_IDADES)
+        if idades:
+            n_faixa = sum(1 for i in idades if i in (59, 60))
+            if n_faixa:
+                _preencher_distribuicao(lugar, "59-60", n_faixa)
+            for idade, n in Counter(i for i in idades if i >= 61).items():
+                nome = f"{idade}-{idade}" if idade <= 81 else "81-999"
+                _preencher_distribuicao(lugar, nome, n)
+            return
+        _preencher_distribuicao(lugar, "59-60", qtd)
+        return
+    lo, hi = LIMITES_POR_ROTULO.get(rotulo, (None, None))
+    if lo is not None:
+        _preencher_distribuicao(lugar, f"{lo}-{hi}", qtd)
 
 
 def _nome_produto_portal(s: Sessao) -> str:
@@ -292,8 +336,10 @@ def _selecionar_produto(s: Sessao, lugar) -> None:
 
 def produto_vidas(s: Sessao, a: Andamento) -> None:
     _aviso_etapa(s, a, "vidas")
+    fechar_overlays(s.page)
     lugar, p = _lugar(s), a.base
     _selecionar_produto(s, lugar)
+    fechar_overlays(s.page)
     lugar = _lugar(s)
     campo = esperar_visivel(sel.campo_total_vidas(lugar), s.t("timeout_tela_ms"), "quantidade de vidas", "vidas")
     try:
@@ -306,6 +352,7 @@ def produto_vidas(s: Sessao, a: Andamento) -> None:
     except Exception:  # noqa: BLE001
         pass
     _pausar(s)
+    fechar_overlays(s.page)
     esperar_ate(lambda: _visivel(sel.select_plano_anterior(_lugar(s)))
                 or _visivel(_lugar(s).get_by_text(sel.TEXTO_PRODUTO_VIDAS)), 12)
     if p.seguro_novo:

@@ -182,31 +182,63 @@ _JS_FECHAR_PESQUISA = r"""() => {
   return false;
 }"""
 
+_JS_FECHAR_CONDICAO = r"""() => {
+  const rx = /condi[cç][aã]o especial sa[uú]de/i;
+  const skip = /regulamento|desconto|bons neg[oó]cios|consulte/i;
+  const nome = /^\s*fechar\s*$/i;
+  const texto = (e) => ((e && (e.textContent || e.getAttribute('aria-label')
+    || e.getAttribute('title') || '')) || '').replace(/\s+/g, ' ').trim();
+  const caixaDe = (e) => {
+    let n = e;
+    while (n && n !== document.body) {
+      if (rx.test(texto(n))) return n;
+      n = n.parentElement;
+    }
+    return null;
+  };
+  for (const b of document.querySelectorAll('button, [role=button]')) {
+    const t = texto(b);
+    if (skip.test(t) || !nome.test(t)) continue;
+    if (!caixaDe(b)) continue;
+    try { b.click(); return true; } catch (err) {}
+  }
+  return false;
+}"""
 
-def _fechar_pesquisa_anual(page) -> None:
-    """Fecha o cartaz/banner da Pesquisa Anual. Nunca clica em Responda aqui."""
+
+def _fechar_cartaz(page, texto, js, botao_fn) -> None:
     for _ in range(3):
-        if not _visivel(page.get_by_text(sel.TEXTO_PESQUISA_ANUAL)):
+        if not _visivel(page.get_by_text(texto)):
             return
         try:
             page.keyboard.press("Escape")
             time.sleep(0.25)
         except Exception:  # noqa: BLE001
             pass
-        if not _visivel(page.get_by_text(sel.TEXTO_PESQUISA_ANUAL)):
+        if not _visivel(page.get_by_text(texto)):
             return
         try:
-            page.evaluate(_JS_FECHAR_PESQUISA)
+            page.evaluate(js)
             time.sleep(0.25)
         except Exception:  # noqa: BLE001
             pass
-        botao = sel.fechar_pesquisa_anual(page)
+        botao = botao_fn(page)
         if _visivel(botao):
             try:
                 botao.first.click(timeout=1500, force=True)
                 time.sleep(0.2)
             except Exception:  # noqa: BLE001
                 pass
+
+
+def _fechar_pesquisa_anual(page) -> None:
+    """Fecha o cartaz/banner da Pesquisa Anual. Nunca clica em Responda aqui."""
+    _fechar_cartaz(page, sel.TEXTO_PESQUISA_ANUAL, _JS_FECHAR_PESQUISA, sel.fechar_pesquisa_anual)
+
+
+def _fechar_condicao_especial(page) -> None:
+    """Fecha a campanha «Condição Especial Saúde». Só o botão Fechar; nunca o regulamento."""
+    _fechar_cartaz(page, sel.TEXTO_CONDICAO_ESPECIAL, _JS_FECHAR_CONDICAO, sel.fechar_condicao_especial)
 
 
 def fechar_overlays(page) -> None:
@@ -220,3 +252,4 @@ def fechar_overlays(page) -> None:
         except Exception:  # noqa: BLE001
             pass
     _fechar_pesquisa_anual(page)
+    _fechar_condicao_especial(page)
