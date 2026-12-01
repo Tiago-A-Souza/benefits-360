@@ -83,8 +83,14 @@ def logado(page) -> bool:
         if cotador_so_carregando(page):
             return False
         path = sel.caminho(page)
+        try:
+            host = (page.url or "").lower()
+        except Exception:  # noqa: BLE001
+            host = ""
         return path.startswith(sel.ROTA_HOME) or path.startswith("/novocol") \
             or sel.ROTA_COTAR in path \
+            or "saude.portoseguro.com.br" in host \
+            or "wwws.portoseguro.com.br" in host \
             or _visivel(page.locator("iframe#cotador")) or _visivel(page.get_by_text("EDLAINE"))
     except Exception:  # noqa: BLE001
         return False

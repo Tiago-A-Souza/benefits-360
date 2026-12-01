@@ -217,7 +217,7 @@ class Porto(Operadora):
     def textos_tela(self) -> dict:
         return {
             "passo_login": "Em Conexões, clique em Conectar à Porto. Abre o Chrome; faça o login você (ou use o preenchimento do navegador). O robô não digita senha. Quando a área do corretor abrir, o robô continua sozinho.",
-            "aguardando_portal": "Faça o login da Porto no Chrome que abriu. O robô não digita senha: espera a área do corretor aparecer.",
+            "aguardando_portal": "Faça o login da Porto no Chrome que abriu e escolha a SUSEP até abrir a home do corretor. Não feche essa janela. O robô não digita senha.",
             "passo_nova": "CNPJ, vidas por faixa (idade exata de 0 a 18), operadora atual e os planos pelo nome da grade. Cada plano vira uma cotação e um PDF, sempre por Criar nova cotação.",
             "perguntas": {
                 "versoes": [

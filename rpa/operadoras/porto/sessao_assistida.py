@@ -96,13 +96,15 @@ def url_indica_sessao(url: str) -> bool:
     caminho = (urlparse(bruto).path or "/").lower()
     if "/login" in caminho or "/susep" in caminho:
         return False
-    if caminho in ("/", "") and "corretor.portoseguro.com.br" in u:
+    if "corretor.portoseguro.com.br" in u and (
+            caminho in ("/", "") or caminho.startswith("/corretoronline")):
         return False
     return (
-        caminho.startswith("/homepage")
+        "/homepage" in caminho
         or caminho.startswith("/novocol")
         or "/cotar" in caminho
         or "saude.portoseguro.com.br" in u
+        or "wwws.portoseguro.com.br" in u
     )
 
 
@@ -159,7 +161,11 @@ def sessao_ativa_no_cdp(porta: int) -> bool:
         alvos = listar_alvos(porta)
     except Exception:  # noqa: BLE001
         return False
-    return any(url_indica_sessao(str(t.get("url") or "")) for t in alvos if t.get("type") in (None, "page"))
+    return any(
+        url_indica_sessao(str(t.get("url") or ""))
+        for t in alvos
+        if (t.get("type") or "page") in ("page", "iframe", "webview")
+    )
 
 
 def parsear_binds(texto: str, porta: int) -> list[tuple[str, int]]:
@@ -351,7 +357,7 @@ def _escolher_pagina(contexto, porta: int):
 
 
 def abrir_navegador(pw, cfg: dict, *, conectar: bool = False, parar=None, avisar=None):
-    """Conectar: abre o Chrome e espera o login humano. Cotar: só entra se a sessão já estiver ativa."""
+    """Conectar: abre o Chrome e espera o login humano. Cotar: reabre o perfil se o Chrome fechou."""
     if not modo_assistido(cfg):
         return None
     porta = porta_cdp(cfg)
@@ -366,6 +372,12 @@ def abrir_navegador(pw, cfg: dict, *, conectar: bool = False, parar=None, avisar
         if not esperar_sessao(porta, timeout, parar=parar):
             raise _erro("sessao_ausente", MENSAGEM_AUSENTE)
         return conectar_cdp(pw, cfg)
-    if not chrome_escutando(porta) or not sessao_ativa_no_cdp(porta):
+    if chrome_escutando(porta) and sessao_ativa_no_cdp(porta):
+        return conectar_cdp(pw, cfg)
+    perfil = pasta_perfil(cfg)
+    if not perfil.exists():
+        raise _erro("sessao_ausente", MENSAGEM_AUSENTE)
+    abrir_chrome(cfg, url_publica(cfg))
+    if not esperar_sessao(porta, min(45.0, timeout), parar=parar):
         raise _erro("sessao_ausente", MENSAGEM_AUSENTE)
     return conectar_cdp(pw, cfg)

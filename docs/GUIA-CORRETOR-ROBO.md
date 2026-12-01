@@ -61,7 +61,7 @@ O CPF/senha do portal das outras operadoras fica no **cofre do Windows** (Gerenc
 2. Em **Conexões**, clique em **Conectar à Porto**.
 3. Abre o **Google Chrome instalado** (não a janela do robô), na página pública da Porto.
 4. Faça o login você mesmo, ou use o preenchimento do Chrome. O robô **não digita** CPF nem senha.
-5. Quando a área do corretor abrir, o robô se conecta sozinho e o cartão fica **Conectado**.
+5. Faça o login e a SUSEP até abrir a **home** do corretor (não a página de login). Não feche esse Chrome. O robô se conecta e o cartão fica **Conectado**.
 6. Aí sim: ensaio ou cotação. O ensaio preenche até o passo 3 e **não** clica em Gerar orçamento.
 7. Se a Porto pedir login de novo no meio, o robô **para**. A cotação fica **Aguardando login da Porto**.
 8. Na tela aparece: *A sessão da Porto expirou. Conecte de novo.* Clique outra vez em **Conectar à Porto**.
