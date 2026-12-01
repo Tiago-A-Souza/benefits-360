@@ -231,3 +231,57 @@ def test_selecionar_odonto_nao_acerta_o_card_saude():
         sel.botao_selecionar_produto(page, "Odonto").first.click()
         assert page.locator("#escolha").inner_text() == "odonto"
         page.context.browser.close()
+
+
+_HTML_CAMPANHA_VIDAS = """
+<p>2 de 4 - Selecione um produto</p>
+<p>Informe se esta empresa possui plano anterior</p>
+<div class="styles__ModalOverlay-sc-bt21mm-0" style="display:flex">
+  <p>Condição Especial Saúde</p>
+  <p>50% de desconto na 1ª e na 2ª fatura</p>
+  <a id="regulamento" href="#"
+     onclick="document.getElementById('clique').textContent='regulamento'">Consulte regulamento no COL.</a>
+  <button type="button" onclick="this.closest('[class*=ModalOverlay]').remove()">Fechar</button>
+</div>
+<span id="clique"></span>
+<select id="previousPlan" name="previousPlan">
+  <option value=""></option>
+  <option value="428">Amil</option>
+  <option value="x">NotreDame Intermédica</option>
+</select>
+<input name="livesDistribution.0-0" type="number">
+<input name="livesDistribution.34-38" type="number">
+"""
+
+
+def test_fecha_condicao_especial_pelo_fechar_nunca_regulamento():
+    with sync_playwright() as pw:
+        page = pw.chromium.launch(headless=True).new_page()
+        page.set_content(_HTML_CAMPANHA_VIDAS)
+        assert page.get_by_text(sel.TEXTO_CONDICAO_ESPECIAL).count()
+        fechar_overlays(page)
+        assert page.get_by_text(sel.TEXTO_CONDICAO_ESPECIAL).count() == 0
+        assert page.locator("#clique").inner_text() == ""
+        page.context.browser.close()
+
+
+def test_plano_anterior_do_portal_e_previousPlan():
+    with sync_playwright() as pw:
+        page = pw.chromium.launch(headless=True).new_page()
+        page.set_content(_HTML_CAMPANHA_VIDAS)
+        sel.select_plano_anterior(page).first.select_option(label="NotreDame Intermédica")
+        assert page.locator("#previousPlan").input_value() == "x"
+        page.context.browser.close()
+
+
+def test_preenche_livesDistribution_por_faixa_e_idade():
+    from operadoras.porto.etapas import _preencher_faixa
+
+    with sync_playwright() as pw:
+        page = pw.chromium.launch(headless=True).new_page()
+        page.set_content(_HTML_CAMPANHA_VIDAS)
+        _preencher_faixa(page, "34 - 38", 2, [])
+        _preencher_faixa(page, "0 - 18", 1, [0])
+        assert page.locator("input[name='livesDistribution.34-38']").input_value() == "2"
+        assert page.locator("input[name='livesDistribution.0-0']").input_value() == "1"
+        page.context.browser.close()
