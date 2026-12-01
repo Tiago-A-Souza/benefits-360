@@ -177,8 +177,13 @@ class Porto(Operadora):
                    "ENTRAR: clique você na janela do portal. Se a janela não estiver visível, ligue "
                    "“Mostrar a janela do portal” e peça de novo.",
         "bloqueio_acesso": "O portal da {op} recusou o acesso (aviso vermelho: não conseguimos validar). "
-                           "Neste aviso o ENTRAR não vale. Feche o X, espere uns 10 minutos e tente de novo "
-                           "uma vez. Só clique em ENTRAR quando o aviso vermelho não estiver na tela.",
+                           "Neste aviso o ENTRAR não vale. Feche o X, espere uns 10 minutos e não mande "
+                           "outro pedido nesse meio. Quando o vermelho sumir, entre na janela do portal; "
+                           "o robô não preenche sozinho depois deste aviso. Só clique em ENTRAR quando o "
+                           "aviso vermelho não estiver na tela.",
+        "sessao_expirou": "A sessão do cotador da {op} expirou. Na janela do portal, feche o aviso vermelho "
+                          "se houver, preencha o login e clique em ENTRAR só se o vermelho não estiver na "
+                          "tela. O robô não preenche sozinho neste passo (é o que dispara o bloqueio).",
         "sem_susep": "O código SUSEP guardado no robô não está na lista do portal. O campo SUSEP do robô "
                      "precisa ser um dos códigos do dropdown (o sufixo (P) não precisa ser digitado).",
         "sem_botao_entrada": "O robô parou na primeira página da {op}: não achei o botão «Acessar o Corretor "
