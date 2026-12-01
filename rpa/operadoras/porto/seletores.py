@@ -431,24 +431,53 @@ def checkbox_agenciamento(lugar) -> Locator:
 
 
 def radio_acomodacao(lugar, texto: str) -> Locator:
-    return lugar.get_by_role("radio", name=re.compile(rf"^{re.escape(texto)}$", re.I)).or_(
-        lugar.get_by_text(re.compile(rf"^{re.escape(texto)}$", re.I)))
+    nome = re.compile(rf"^{re.escape(texto)}$", re.I)
+    return lugar.get_by_role("radio", name=nome).or_(lugar.get_by_role("button", name=nome))
 
 
 def radio_copart(lugar, texto: str) -> Locator:
-    return lugar.get_by_role("radio", name=re.compile(rf"{re.escape(texto)}", re.I))
+    nome = re.compile(rf"^{re.escape(texto)}$", re.I)
+    return lugar.get_by_role("radio", name=nome).or_(lugar.get_by_role("button", name=nome))
 
 
 def botao_plano(lugar, nome: str) -> Locator:
-    return lugar.locator(f'button[data-plano="{nome}"]')
+    """Simulador: button[data-plano]. Portal Gatsby: título do card. Nunca o link Detalhes do plano."""
+    nativo = lugar.locator(f'button[data-plano="{nome}"]')
+    titulo = lugar.locator("[class*='CardTitle']").filter(
+        has_text=re.compile(rf"^{re.escape(nome)}$", re.I)
+    )
+    return nativo.or_(titulo)
 
 
 def nomes_dos_planos(lugar) -> list[str]:
+    nomes: list[str] = []
     try:
-        return [n for n in lugar.locator("button[data-plano]").evaluate_all(
-            "els => els.map(e => e.getAttribute('data-plano') || '')") if n]
+        nomes.extend(n for n in lugar.locator("button[data-plano]").evaluate_all(
+            "els => els.map(e => e.getAttribute('data-plano') || '')") if n)
     except Exception:  # noqa: BLE001
-        return []
+        pass
+    try:
+        nomes.extend(
+            t.strip() for t in lugar.locator("[class*='CardTitle']").evaluate_all(
+                "els => els.map(e => (e.textContent || '').replace(/\\s+/g, ' ').trim())"
+            ) if t and t.strip()
+        )
+    except Exception:  # noqa: BLE001
+        pass
+    vistos: set[str] = set()
+    saida: list[str] = []
+    for n in nomes:
+        k = n.casefold()
+        if k not in vistos:
+            vistos.add(k)
+            saida.append(n)
+    return saida
+
+
+def botao_vidas_unico_plano(lugar) -> Locator:
+    return lugar.get_by_role(
+        "button", name=re.compile(r"Todas as vidas em um [uú]nico plano", re.I)
+    )
 
 
 def botao_gerar_orcamento(lugar) -> Locator:

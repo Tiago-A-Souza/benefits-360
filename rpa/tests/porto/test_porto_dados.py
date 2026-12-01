@@ -341,3 +341,56 @@ def test_escolhe_k001_no_dropdown_gatsby_e_marca_aceite():
         sel.checkbox_agenciamento(page).first.check()
         assert page.locator("#accept").is_checked()
         page.context.browser.close()
+
+
+_HTML_PLANOS_GATSBY = """
+<p>3 de 4 - Selecionar o plano</p>
+<button type="button">Todas as vidas em um único plano</button>
+<button type="button" id="distribuir">Distribuir as vidas em mais de um plano</button>
+<button type="button">Apartamento</button>
+<button type="button">Enfermaria</button>
+<button type="button">0%</button>
+<button type="button" disabled>10%</button>
+<button type="button">30%</button>
+<p>Selecione um plano abaixo</p>
+<div class="styles__CardContentContainer-sc-1gemvit-1" onclick="document.getElementById('escolha').textContent='P220'">
+  <div class="styles__CardTitle-sc-1gemvit-3">P220</div>
+  <div class="styles__CardValue-sc-1gemvit-4">R$ 916,23</div>
+  <a class="styles__CardLink-sc-1gemvit-5">Detalhes do plano</a>
+</div>
+<div class="styles__CardContentContainer-sc-1gemvit-1" onclick="document.getElementById('escolha').textContent='Ouro Mais I'">
+  <div class="styles__CardTitle-sc-1gemvit-3">Ouro Mais I</div>
+  <div class="styles__CardValue-sc-1gemvit-4">R$ 2.889,93</div>
+  <a id="detalhe" class="styles__CardLink-sc-1gemvit-5"
+     onclick="event.stopPropagation(); document.getElementById('escolha').textContent='detalhes'">Detalhes do plano</a>
+</div>
+<button type="button" data-plano="P470" onclick="document.getElementById('escolha').textContent='P470'">P470</button>
+<span id="escolha"></span>
+<p>Resumo da cotação</p>
+<p>Selecione um plano</p>
+<span>Temos opções sob medida para seu cliente. Aproveite!</span>
+"""
+
+
+def test_grade_gatsby_lista_ouro_mais_i_sem_data_plano():
+    with sync_playwright() as pw:
+        page = pw.chromium.launch(headless=True).new_page()
+        page.set_content(_HTML_PLANOS_GATSBY)
+        nomes = sel.nomes_dos_planos(page)
+        assert "Ouro Mais I" in nomes
+        assert "P220" in nomes
+        assert "P470" in nomes
+        sel.botao_plano(page, "Ouro Mais I").first.click()
+        assert page.locator("#escolha").inner_text() == "Ouro Mais I"
+        page.context.browser.close()
+
+
+def test_nao_clica_detalhes_do_plano_nem_distribuir_vidas():
+    with sync_playwright() as pw:
+        page = pw.chromium.launch(headless=True).new_page()
+        page.set_content(_HTML_PLANOS_GATSBY)
+        sel.botao_plano(page, "Ouro Mais I").first.click()
+        assert page.locator("#escolha").inner_text() != "detalhes"
+        assert sel.radio_acomodacao(page, "Apartamento").first.inner_text().startswith("Apartamento")
+        assert sel.radio_copart(page, "30%").count()
+        page.context.browser.close()
